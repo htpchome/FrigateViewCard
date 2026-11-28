@@ -50,6 +50,25 @@ test("resolveRecordingHourlyRows replaces resolved skeleton hours and preserves 
   assert.equal(rows[1].start_time, 3_600);
 });
 
+test("resolveRecordingHourlyRows reconciles normal-camera results without entity tags", () => {
+  const rows = resolveRecordingHourlyRows({
+    recordings: [{ start_time: 7_300, end_time: 7_500 }],
+    loadingSlots: [
+      {
+        start_time: 7_200,
+        end_time: 10_800,
+        _fvc_camera_entity: "camera.main",
+        _fvc_loading: true,
+      },
+    ],
+    nowSec: 10_000,
+  });
+
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0]._fvc_loading, undefined);
+  assert.equal(rows[0].start_time, 7_200);
+});
+
 test("mergeRecordingSegments merges segments separated by at most one minute", () => {
   const merged = mergeRecordingSegments([
     { start_time: 200, end_time: 260, events: 2 },

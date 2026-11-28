@@ -295,7 +295,7 @@ export function splitRecordingsHourly(
 }
 
 const recordingHourRowKey = (recording) =>
-  `${String(recording?._fvc_camera_entity || "")}|${Math.floor(Number(recording?.start_time) || 0)}`;
+  `${String(recording?._fvc_group_member || "")}|${Math.floor(Number(recording?.start_time) || 0)}`;
 
 export function resolveRecordingHourlyRows({
   recordings = [],

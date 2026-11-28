@@ -457,10 +457,10 @@ test("fetchRecordingsInBoundsProgressively paints newest slices before completin
       if (after === 300) {
         return [{ id: "newest", start_time: 350, end_time: 390 }];
       }
-      if (after === 200) {
-        return [{ id: "middle", start_time: 250, end_time: 290 }];
-      }
-      return [{ id: "oldest", start_time: 150, end_time: 190 }];
+      return [
+        { id: "middle", start_time: 250, end_time: 290 },
+        { id: "oldest", start_time: 150, end_time: 190 },
+      ];
     },
   };
   const controller = new RecordingsBrowseNavController(host);
@@ -484,12 +484,10 @@ test("fetchRecordingsInBoundsProgressively paints newest slices before completin
 
   assert.deepEqual(requests, [
     [300, 400],
-    [200, 300],
-    [100, 200],
+    [100, 300],
   ]);
   assert.deepEqual(paints, [
     { ids: ["newest"], complete: false },
-    { ids: ["middle", "newest"], complete: false },
     { ids: ["oldest", "middle", "newest"], complete: true },
   ]);
   assert.deepEqual(
@@ -541,6 +539,10 @@ test("fetchRecordingsInBoundsProgressively replays completed slices to a returni
   const controller = new RecordingsBrowseNavController(host);
   const firstPaints = [];
   const returningPaints = [];
+  let markNewestPainted;
+  const newestPainted = new Promise((resolve) => {
+    markNewestPainted = resolve;
+  });
   const first = controller.fetchRecordingsInBoundsProgressively(
     bounds,
     "client-a",
@@ -552,12 +554,13 @@ test("fetchRecordingsInBoundsProgressively replays completed slices to a returni
           ids: items.map((item) => item.id),
           start: state.chunk?.start,
         });
+        if (state.chunk?.start === 3_600) markNewestPainted();
       },
     },
   );
 
   releaseNewest([{ id: "newest", start_time: 3_700, end_time: 7_100 }]);
-  await oldestStarted;
+  await Promise.all([oldestStarted, newestPainted]);
 
   const returning = controller.fetchRecordingsInBoundsProgressively(
     bounds,

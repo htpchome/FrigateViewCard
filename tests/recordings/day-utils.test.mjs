@@ -2,12 +2,26 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  buildProgressiveRecordingsDayFetchChunks,
   buildRecordingLoadingSlots,
   buildRecordingsDayFetchChunks,
   resolveOffsetRecordingsDayBounds,
   resolveRecordingsDayBounds,
   settleRecordingLoadingSlot,
 } from "../../src/features/recordings/utils/day.js";
+
+test("buildProgressiveRecordingsDayFetchChunks uses one newest slice and one day remainder", () => {
+  assert.deepEqual(
+    buildProgressiveRecordingsDayFetchChunks({
+      bounds: { start: 0, end: 86_400 },
+      before: 73_800,
+    }),
+    [
+      { start: 72_000, end: 73_800 },
+      { start: 0, end: 72_000 },
+    ],
+  );
+});
 
 test("buildRecordingsDayFetchChunks returns newest hourly slices first", () => {
   assert.deepEqual(
@@ -83,6 +97,31 @@ test("settleRecordingLoadingSlot removes only the resolved camera hour", () => {
         slot._fvc_camera_entity === "camera.package",
     ),
     true,
+  );
+});
+
+test("settleRecordingLoadingSlot clears every resolved hour in an aggregate range", () => {
+  const slots = buildRecordingLoadingSlots({
+    bounds: { start: 0, end: 10_800 },
+    before: 10_800,
+    contexts: [
+      { entity: "camera.main", member: "A" },
+      { entity: "camera.package", member: "B" },
+    ],
+  });
+
+  const remaining = settleRecordingLoadingSlot(slots, {
+    chunk: { start: 0, end: 7_200 },
+    entity: "camera.main",
+  });
+  assert.deepEqual(
+    remaining.map((slot) => [slot._fvc_camera_entity, slot.start_time]),
+    [
+      ["camera.main", 7_200],
+      ["camera.package", 7_200],
+      ["camera.package", 3_600],
+      ["camera.package", 0],
+    ],
   );
 });
 

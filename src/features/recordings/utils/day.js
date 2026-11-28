@@ -83,6 +83,21 @@ export function buildRecordingsDayFetchChunks({
   return chunks.reverse();
 }
 
+export function buildProgressiveRecordingsDayFetchChunks(options = {}) {
+  const hourlyChunks = buildRecordingsDayFetchChunks(options);
+  if (hourlyChunks.length <= 1) return hourlyChunks;
+
+  const newest = hourlyChunks[0];
+  const oldest = hourlyChunks.at(-1);
+  return [
+    newest,
+    {
+      start: oldest.start,
+      end: newest.start,
+    },
+  ].filter((chunk) => chunk.end > chunk.start);
+}
+
 export function buildRecordingLoadingSlots({
   bounds = null,
   before = null,
@@ -107,9 +122,11 @@ export function settleRecordingLoadingSlot(
   if (!chunk) return Array.isArray(slots) ? slots : [];
   const targetEntity = String(entity || "");
   const targetStart = Math.floor(Number(chunk.start));
+  const targetEnd = Math.floor(Number(chunk.end));
   return (Array.isArray(slots) ? slots : []).filter(
     (slot) =>
       String(slot?._fvc_camera_entity || "") !== targetEntity ||
-      Math.floor(Number(slot?.start_time)) !== targetStart,
+      Math.floor(Number(slot?.start_time)) < targetStart ||
+      Math.floor(Number(slot?.end_time)) > targetEnd,
   );
 }

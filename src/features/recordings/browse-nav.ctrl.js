@@ -13,7 +13,7 @@ import {
   resolveRecordingsBrowseNavState,
 } from "./utils/browse-nav.js";
 import {
-  buildRecordingsDayFetchChunks,
+  buildProgressiveRecordingsDayFetchChunks,
   resolveOffsetRecordingsDayBounds,
   resolveRecordingsDayBounds,
 } from "./utils/day.js";
@@ -245,7 +245,7 @@ export class RecordingsBrowseNavController {
       }
     }
 
-    const chunks = buildRecordingsDayFetchChunks({
+    const chunks = buildProgressiveRecordingsDayFetchChunks({
       bounds,
       before,
       chunkSeconds,
@@ -270,32 +270,41 @@ export class RecordingsBrowseNavController {
     const request = (async () => {
       let accumulated = [];
       let completedChunks = 0;
-      try {
-        for (const [index, chunk] of chunks.entries()) {
-          const response = await this._host._ws({
+      const pendingChunks = chunks.map((chunk) =>
+        Promise.resolve(
+          this._host._ws({
             type: "frigate/recordings/get",
             instance_id: clientId,
             camera: cam,
             after: Math.max(0, chunk.start),
             before: chunk.end,
-          });
-          accumulated = mergeRecordingDayChunks(accumulated, response);
-          completedChunks += 1;
-          const complete = index === chunks.length - 1;
-          if (complete) {
-            dayCache.setRecordings(key, accumulated, {
-              fetchedAt: Date.now(),
-            });
-          }
-          publishProgress(accumulated, {
-            chunk,
-            completedChunks,
-            totalChunks: chunks.length,
-            complete,
+          }),
+        ).then(
+          (response) => ({ response }),
+          (error) => ({ error }),
+        ),
+      );
+      for (const [index, chunk] of chunks.entries()) {
+        const result = await pendingChunks[index];
+        if (result.error) {
+          if (!completedChunks) throw result.error;
+          continue;
+        }
+        accumulated = mergeRecordingDayChunks(accumulated, result.response);
+        completedChunks += 1;
+        const complete =
+          index === chunks.length - 1 && completedChunks === chunks.length;
+        if (complete) {
+          dayCache.setRecordings(key, accumulated, {
+            fetchedAt: Date.now(),
           });
         }
-      } catch (error) {
-        if (!completedChunks) throw error;
+        publishProgress(accumulated, {
+          chunk,
+          completedChunks,
+          totalChunks: chunks.length,
+          complete,
+        });
       }
 
       if (!chunks.length) {
