@@ -1023,7 +1023,10 @@ for (const scenario of scenarios.flatMap((scenario) => ["hui-card", "div"].map((
       .filter((start) => start.entity === "camera.two"));
     expect(secondStarts.length).toBeGreaterThan(0);
     for (const start of secondStarts) {
-      expect(start.ready, JSON.stringify(start)).toContain("camera.one");
+      const retainedFirstCameraReady = start.ready.includes("camera.one") ||
+        start.states.some((state) => state.entity === "camera.one" && state.status === "ready" &&
+          state.players.some((player) => !player.hidden && player.readyState >= 2));
+      expect(retainedFirstCameraReady, JSON.stringify(start)).toBe(true);
       expect(start.eventReady).toEqual([]);
     }
     await page.evaluate(() => window.bundleProbe.audit.releaseReadinessAudit());

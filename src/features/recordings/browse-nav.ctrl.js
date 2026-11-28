@@ -27,6 +27,7 @@ import { ensureRecordingsDayCache } from "./day-cache.js";
 export class RecordingsBrowseNavController {
   constructor(host) {
     this._host = host;
+    this._progressiveRequestStates = new Map();
     this._scheduledBrowseNavKey = "";
     this._activeBrowseNavKey = "";
     this._lastBrowseNavKey = "";
@@ -227,7 +228,22 @@ export class RecordingsBrowseNavController {
     }
 
     const requestCache = this._recordingsRequestCache();
-    if (requestCache.has(key)) return await requestCache.get(key);
+    if (requestCache.has(key)) {
+      const request = requestCache.get(key);
+      const progressiveState = this._progressiveRequestStates.get(key);
+      if (!progressiveState || typeof onProgress !== "function") {
+        return await request;
+      }
+      progressiveState.listeners.add(onProgress);
+      try {
+        for (const progress of progressiveState.completed) {
+          onProgress(progressiveState.recordings, progress);
+        }
+        return await request;
+      } finally {
+        progressiveState.listeners.delete(onProgress);
+      }
+    }
 
     const chunks = buildRecordingsDayFetchChunks({
       bounds,
@@ -235,6 +251,22 @@ export class RecordingsBrowseNavController {
       chunkSeconds,
       newestChunkSeconds,
     });
+    const progressiveState = {
+      completed: [],
+      listeners: new Set(
+        typeof onProgress === "function" ? [onProgress] : [],
+      ),
+      recordings: [],
+    };
+    const publishProgress = (recordings, progress) => {
+      progressiveState.recordings = recordings;
+      progressiveState.completed.push(progress);
+      for (const listener of progressiveState.listeners) {
+        try {
+          listener(recordings, progress);
+        } catch (_) {}
+      }
+    };
     const request = (async () => {
       let accumulated = [];
       let completedChunks = 0;
@@ -255,16 +287,12 @@ export class RecordingsBrowseNavController {
               fetchedAt: Date.now(),
             });
           }
-          if (onProgress) {
-            try {
-              onProgress(accumulated, {
-                chunk,
-                completedChunks,
-                totalChunks: chunks.length,
-                complete,
-              });
-            } catch (_) {}
-          }
+          publishProgress(accumulated, {
+            chunk,
+            completedChunks,
+            totalChunks: chunks.length,
+            complete,
+          });
         }
       } catch (error) {
         if (!completedChunks) throw error;
@@ -272,24 +300,24 @@ export class RecordingsBrowseNavController {
 
       if (!chunks.length) {
         dayCache.setRecordings(key, [], { fetchedAt: Date.now() });
-        if (onProgress) {
-          try {
-            onProgress([], {
-              chunk: null,
-              completedChunks: 0,
-              totalChunks: 0,
-              complete: true,
-            });
-          } catch (_) {}
-        }
+        publishProgress([], {
+          chunk: null,
+          completedChunks: 0,
+          totalChunks: 0,
+          complete: true,
+        });
       }
       return accumulated;
     })();
     requestCache.set(key, request);
+    this._progressiveRequestStates.set(key, progressiveState);
     try {
       return await request;
     } finally {
       if (requestCache.get(key) === request) requestCache.delete(key);
+      if (this._progressiveRequestStates.get(key) === progressiveState) {
+        this._progressiveRequestStates.delete(key);
+      }
     }
   }
 

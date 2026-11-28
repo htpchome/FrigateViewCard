@@ -1337,6 +1337,10 @@ export class BrowseWindowLoaderController {
     const entity = this._host._activeCam?.entity || "";
     const after = this._host._winStart;
     const before = this._host._winEnd;
+    const recordingsTask =
+      this._host._tab === "recordings"
+        ? this.loadWindowRecordings(clientId, cam, before)
+        : Promise.resolve();
     const secondaryTask = this._loadActiveGroupSecondaryWindow({
       after,
       before,
@@ -1360,9 +1364,7 @@ export class BrowseWindowLoaderController {
     await Promise.allSettled([
       reviewsTask,
       eventsTask,
-      this._host._tab === "recordings"
-        ? this.loadWindowRecordings(clientId, cam, before)
-        : Promise.resolve(),
+      recordingsTask,
       secondaryTask,
     ]);
     if (

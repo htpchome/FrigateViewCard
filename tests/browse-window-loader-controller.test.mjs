@@ -406,6 +406,48 @@ test("loadWindow renders alerts before the event request finishes", async () => 
   assert.equal(host._loading, false);
 });
 
+test("loadWindow starts recordings before background browse requests", async () => {
+  const order = [];
+  const activeCache = {
+    clientId: "frigate",
+    cam: "front",
+    events: [],
+    reviews: [],
+    recordings: [],
+  };
+  const host = {
+    _tab: "recordings",
+    _loading: false,
+    _reloadPending: false,
+    _reloadAfterLoad: false,
+    _exhausted: false,
+    _followNowWindow: false,
+    _config: { event_days: 1 },
+    _activeCam: { entity: "camera.front" },
+    _camCache: { "camera.front": activeCache },
+    _events: [],
+    _reviews: [],
+    _recordings: [],
+    _winStart: 100,
+    _winEnd: 200,
+    _eventsMode: "camera",
+    _cc: () => activeCache,
+    _isPreviewPageActive: () => false,
+    _renderAll: () => {},
+  };
+  const controller = new BrowseWindowLoaderController(host);
+  controller.loadWindowRecordings = async () => order.push("recordings");
+  controller.loadWindowReviewsIfNeeded = async () => order.push("reviews");
+  controller.loadWindowEvents = async () => order.push("events");
+  controller._loadActiveGroupSecondaryWindow = async () =>
+    order.push("secondary");
+  controller._windowContextMatches = () => true;
+
+  await controller.loadWindow(true);
+
+  assert.deepEqual(order, ["recordings", "secondary", "reviews", "events"]);
+});
+
 test("camera groups fetch both members concurrently and publish one mixed window", async () => {
   const requestLimits = new Map();
   const reviewRequestSeverities = new Map();

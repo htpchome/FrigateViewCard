@@ -513,6 +513,81 @@ test("fetchRecordingsInBoundsProgressively paints newest slices before completin
   assert.equal(host._recordingsDayRequestCache.size, 0);
 });
 
+test("fetchRecordingsInBoundsProgressively replays completed slices to a returning consumer", async () => {
+  const bounds = { start: 0, end: 7_200 };
+  let releaseNewest;
+  let releaseOldest;
+  let markOldestStarted;
+  const oldestStarted = new Promise((resolve) => {
+    markOldestStarted = resolve;
+  });
+  const newestRequest = new Promise((resolve) => {
+    releaseNewest = resolve;
+  });
+  const oldestRequest = new Promise((resolve) => {
+    releaseOldest = resolve;
+  });
+  let requestCount = 0;
+  const host = {
+    _recordingsDayCache: new RecordingsDayCache(),
+    _recordingsDayRequestCache: new Map(),
+    _ws: async () => {
+      requestCount += 1;
+      if (requestCount === 1) return await newestRequest;
+      markOldestStarted();
+      return await oldestRequest;
+    },
+  };
+  const controller = new RecordingsBrowseNavController(host);
+  const firstPaints = [];
+  const returningPaints = [];
+  const first = controller.fetchRecordingsInBoundsProgressively(
+    bounds,
+    "client-a",
+    "front",
+    {
+      before: 7_200,
+      onProgress: (items, state) => {
+        firstPaints.push({
+          ids: items.map((item) => item.id),
+          start: state.chunk?.start,
+        });
+      },
+    },
+  );
+
+  releaseNewest([{ id: "newest", start_time: 3_700, end_time: 7_100 }]);
+  await oldestStarted;
+
+  const returning = controller.fetchRecordingsInBoundsProgressively(
+    bounds,
+    "client-a",
+    "front",
+    {
+      before: 7_200,
+      onProgress: (items, state) => {
+        returningPaints.push({
+          ids: items.map((item) => item.id),
+          start: state.chunk?.start,
+        });
+      },
+    },
+  );
+
+  assert.deepEqual(returningPaints, [
+    { ids: ["newest"], start: 3_600 },
+  ]);
+
+  releaseOldest([{ id: "oldest", start_time: 100, end_time: 3_500 }]);
+  await Promise.all([first, returning]);
+
+  assert.deepEqual(firstPaints, [
+    { ids: ["newest"], start: 3_600 },
+    { ids: ["oldest", "newest"], start: 0 },
+  ]);
+  assert.deepEqual(returningPaints, firstPaints);
+});
+
 test("fetchRecordingsInBoundsProgressively keeps painted data when an older slice fails", async () => {
   const bounds = { start: 100, end: 300 };
   const paints = [];
