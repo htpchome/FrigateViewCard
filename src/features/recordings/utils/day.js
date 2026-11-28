@@ -37,6 +37,7 @@ export function buildRecordingsDayFetchChunks({
   bounds = null,
   before = null,
   chunkSeconds = 6 * 60 * 60,
+  newestChunkSeconds = null,
 } = {}) {
   const dayStart = Math.floor(Number(bounds?.start));
   const dayEnd = Math.floor(Number(bounds?.end));
@@ -53,6 +54,25 @@ export function buildRecordingsDayFetchChunks({
   if (effectiveEnd <= dayStart) return [];
 
   const sliceSeconds = Math.max(60, Math.floor(Number(chunkSeconds) || 0));
+  const requestedNewestSlice = Number(newestChunkSeconds);
+  if (Number.isFinite(requestedNewestSlice) && requestedNewestSlice > 0) {
+    const newestSliceSeconds = Math.max(
+      60,
+      Math.min(sliceSeconds, Math.floor(requestedNewestSlice)),
+    );
+    const chunks = [];
+    let end = effectiveEnd;
+    let start = Math.max(dayStart, end - newestSliceSeconds);
+    chunks.push({ start, end });
+    end = start;
+    while (end > dayStart) {
+      start = Math.max(dayStart, end - sliceSeconds);
+      chunks.push({ start, end });
+      end = start;
+    }
+    return chunks;
+  }
+
   const chunks = [];
   for (let start = dayStart; start < effectiveEnd; start += sliceSeconds) {
     chunks.push({

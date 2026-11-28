@@ -212,7 +212,12 @@ export class RecordingsBrowseNavController {
     bounds,
     clientId,
     cam,
-    { before = null, chunkSeconds = 6 * 60 * 60, onProgress = null } = {},
+    {
+      before = null,
+      chunkSeconds = 6 * 60 * 60,
+      newestChunkSeconds = 60 * 60,
+      onProgress = null,
+    } = {},
   ) {
     if (!bounds || !clientId || !cam) return [];
     const key = buildRecordingsDayCacheKey(clientId, cam, bounds);
@@ -228,6 +233,7 @@ export class RecordingsBrowseNavController {
       bounds,
       before,
       chunkSeconds,
+      newestChunkSeconds,
     });
     const request = (async () => {
       let accumulated = [];

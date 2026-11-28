@@ -472,6 +472,7 @@ test("fetchRecordingsInBoundsProgressively paints newest slices before completin
     {
       before: 400,
       chunkSeconds: 100,
+      newestChunkSeconds: 100,
       onProgress: (partial, state) => {
         paints.push({
           ids: partial.map((recording) => recording.id),
@@ -534,6 +535,7 @@ test("fetchRecordingsInBoundsProgressively keeps painted data when an older slic
     {
       before: 300,
       chunkSeconds: 100,
+      newestChunkSeconds: 100,
       onProgress: (partial) => paints.push(partial),
     },
   );
@@ -565,7 +567,7 @@ test("fetchRecordingsInBoundsProgressively rejects when the newest slice fails",
       bounds,
       "client-a",
       "front",
-      { before: 300, chunkSeconds: 100 },
+      { before: 300, chunkSeconds: 100, newestChunkSeconds: 100 },
     ),
     /offline/,
   );

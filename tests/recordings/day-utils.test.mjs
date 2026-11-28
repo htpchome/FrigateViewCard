@@ -22,6 +22,23 @@ test("buildRecordingsDayFetchChunks returns newest six-hour slices first", () =>
   );
 });
 
+test("buildRecordingsDayFetchChunks can request a smaller newest slice first", () => {
+  assert.deepEqual(
+    buildRecordingsDayFetchChunks({
+      bounds: { start: 0, end: 86_400 },
+      before: 73_800,
+      newestChunkSeconds: 3_600,
+    }),
+    [
+      { start: 70_200, end: 73_800 },
+      { start: 48_600, end: 70_200 },
+      { start: 27_000, end: 48_600 },
+      { start: 5_400, end: 27_000 },
+      { start: 0, end: 5_400 },
+    ],
+  );
+});
+
 test("buildRecordingsDayFetchChunks clamps requests to the selected day", () => {
   assert.deepEqual(
     buildRecordingsDayFetchChunks({
