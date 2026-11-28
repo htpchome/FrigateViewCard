@@ -1045,6 +1045,81 @@ test("Android tablet clients can request the Grid runtime", async ({
   });
 });
 
+test("Android clients expose a close control on the active fullscreen media surface", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    hasTouch: true,
+    userAgent:
+      "Mozilla/5.0 (Linux; Android 15; Pixel 9 Build/AP4A.250205.002) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Mobile Safari/537.36",
+    viewport: { width: 412, height: 915 },
+  });
+  const page = await context.newPage();
+  await page.goto(baseUrl);
+
+  const state = await page.evaluate(async () => {
+    await import("/frigate-view-card.js");
+    const card = document.createElement("frigate-view-card");
+    card.setConfig({
+      cameras: [{ entity: "camera.front", name: "Front" }],
+      landing_page: "single-view",
+    });
+    document.body.append(card);
+    card._pageId = "single-view";
+    card._renderShell();
+
+    const liveStage = card.shadowRoot.querySelector("#live-stage");
+    const popupBody = card.shadowRoot.querySelector(".popup-body");
+    const liveExit = card.shadowRoot.querySelector(
+      ".android-fullscreen-exit--live",
+    );
+    const popupExit = card.shadowRoot.querySelector(
+      ".android-fullscreen-exit--popup",
+    );
+    let fullscreenElement = liveStage;
+    let exits = 0;
+    card._cardFullscreenController._getDocument = () => ({
+      fullscreenElement,
+    });
+    card._cardFullscreenController._exitFullscreen = () => {
+      exits += 1;
+      return true;
+    };
+
+    card._syncFullscreenButtonsVisibility();
+    const liveState = {
+      android: card._isAndroid(),
+      liveHidden: liveExit.hidden,
+      popupHidden: popupExit.hidden,
+    };
+    liveExit.click();
+
+    fullscreenElement = popupBody;
+    card._syncFullscreenButtonsVisibility();
+    const popupState = {
+      liveHidden: liveExit.hidden,
+      popupHidden: popupExit.hidden,
+    };
+    popupExit.click();
+
+    return { liveState, popupState, exits };
+  });
+
+  await context.close();
+  expect(state).toEqual({
+    liveState: {
+      android: true,
+      liveHidden: false,
+      popupHidden: true,
+    },
+    popupState: {
+      liveHidden: true,
+      popupHidden: false,
+    },
+    exits: 2,
+  });
+});
+
 test("Slideshow runtime stays dormant until enabled Slideshow is requested", async ({
   page,
 }) => {
@@ -9950,6 +10025,79 @@ test("Wide View Companion Cameras drag upward over controls without resizing liv
   });
   expect(result.stopped).toEqual({ now: 0, panelExpanded: false });
   expect(pageErrors).toEqual([]);
+});
+
+test("Wide View auxiliary surfaces preserve the HA card theme", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 2_000, height: 900 });
+  await page.goto(baseUrl);
+
+  const result = await page.evaluate(async () => {
+    await import("/frigate-view-card.js");
+    const card = document.createElement("frigate-view-card");
+    card.style.cssText =
+      "display:block;width:1800px;--ha-card-background:rgba(12, 34, 56, 0.42)";
+    document.body.append(card);
+    card.setConfig({
+      cameras: Array.from({ length: 4 }, (_, index) => ({
+        entity: `camera.camera_${index + 1}`,
+        name: `Camera ${index + 1}`,
+      })),
+      wide_view_page_enabled: true,
+      wide_view_timeline_enabled: true,
+      wide_view_timeline_default_open: true,
+      stream_height: 640,
+      stream_height_unit: "px",
+    });
+    await card._wideViewPageController.prepare();
+    card._pageId = "wide-view";
+    card._renderShell();
+    await card._wideViewTimelineController._ensureDelegate();
+    await card._wideViewCompanionController._ensureDelegate();
+    card._wideViewPageController.startWideViewMode();
+    card._wideViewPageController.renderCompanionCameras();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+
+    const root = card.shadowRoot;
+    const colRight = root.querySelector("#col-right");
+    const timelinePanel = root.querySelector("#wide-timeline-panel");
+    const timelineViewport = root.querySelector("#wide-timeline-viewport");
+    const companionPanel = root.querySelector("#wide-companion-panel");
+    const companionSurface = root.querySelector(".wide-companion-surface");
+    const companionMeta = root.querySelector(".wide-companion-meta");
+    const normal = {
+      timelinePanel: getComputedStyle(timelinePanel).backgroundColor,
+      timelineViewport: getComputedStyle(timelineViewport).backgroundColor,
+      companionSurface: getComputedStyle(companionSurface).backgroundColor,
+      companionMeta: getComputedStyle(companionMeta).backgroundColor,
+    };
+
+    colRight.classList.remove("wide-timeline-push");
+    colRight.classList.add("wide-timeline-overlay");
+    companionPanel.classList.add("is-expanded");
+    const overlaid = {
+      timelinePanel: getComputedStyle(timelinePanel).backgroundColor,
+      timelineViewport: getComputedStyle(timelineViewport).backgroundColor,
+      companionSurface: getComputedStyle(companionSurface).backgroundColor,
+      companionMeta: getComputedStyle(companionMeta).backgroundColor,
+    };
+    card.remove();
+    return { normal, overlaid };
+  });
+
+  expect(result.normal).toEqual({
+    timelinePanel: "rgba(0, 0, 0, 0)",
+    timelineViewport: "rgba(0, 0, 0, 0)",
+    companionSurface: "rgba(0, 0, 0, 0)",
+    companionMeta: "rgba(0, 0, 0, 0)",
+  });
+  expect(result.overlaid).toEqual({
+    timelinePanel: "rgba(12, 34, 56, 0.42)",
+    timelineViewport: "rgba(0, 0, 0, 0)",
+    companionSurface: "rgba(12, 34, 56, 0.42)",
+    companionMeta: "rgba(0, 0, 0, 0)",
+  });
 });
 
 test("Wide View timeline push width remains stable across wide breakpoints", async ({

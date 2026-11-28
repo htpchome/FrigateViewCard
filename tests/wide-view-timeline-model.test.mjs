@@ -414,6 +414,18 @@ test("timeline panel starts collapsed unless explicitly opened", () => {
     /\.wide-timeline-viewport::\-webkit-scrollbar \{width:10px;\}/,
   );
   assert.match(
+    WIDE_VIEW_TIMELINE_STYLES,
+    /\.wide-timeline-panel \{[\s\S]*?background: transparent;/,
+  );
+  assert.match(
+    WIDE_VIEW_TIMELINE_STYLES,
+    /\.wide-timeline-overlay \.wide-timeline-panel \{\s*background:var\(--ha-card-background,var\(--c-bg-main\)\);/,
+  );
+  assert.match(
+    WIDE_VIEW_TIMELINE_STYLES,
+    /\.wide-timeline-viewport \{[\s\S]*?background:transparent;/,
+  );
+  assert.match(
     open,
     /data-wide-timeline-scale="in"[^>]*aria-label="Show less time"[^>]*>−<\/button>/,
   );

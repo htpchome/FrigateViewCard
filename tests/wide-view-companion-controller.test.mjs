@@ -193,6 +193,14 @@ test("Companion Cameras region exposes an accessible drag handle", () => {
   );
   assert.match(
     WIDE_VIEW_COMPANION_STYLES,
+    /\.wide-companion-surface\{[^}]*background:transparent/,
+  );
+  assert.match(
+    WIDE_VIEW_COMPANION_STYLES,
+    /\.wide-companion-panel\.is-expanded \.wide-companion-surface\{[^}]*background:var\(--ha-card-background,var\(--c-bg-main\)\)/,
+  );
+  assert.match(
+    WIDE_VIEW_COMPANION_STYLES,
     /\.wide-companion-resize-handle\{[^}]*cursor:ns-resize;[^}]*touch-action:none/,
   );
   assert.match(
@@ -434,7 +442,7 @@ test("Companion Camera columns resize responsively within useful bounds", () => 
   );
   assert.match(
     WIDE_VIEW_COMPANION_STYLES,
-    /\.wide-companion-meta\{display:grid;[^}]*grid-template-areas:"status name";[^}]*background:var\(--c-bg-main\)/,
+    /\.wide-companion-meta\{display:grid;[^}]*grid-template-areas:"status name";[^}]*background:transparent/,
   );
   assert.match(
     WIDE_VIEW_COMPANION_STYLES,

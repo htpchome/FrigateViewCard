@@ -1282,6 +1282,10 @@ export class FrigateViewCard extends HTMLElement {
     return DEVICE_PROFILE.isCompanionApp === true;
   }
 
+  _isAndroid() {
+    return DEVICE_PROFILE.isAndroid === true;
+  }
+
   _isCatalyst() {
     return DEVICE_PROFILE.isCatalyst === true;
   }
@@ -3603,6 +3607,7 @@ export class FrigateViewCard extends HTMLElement {
       this._dismissRotateOverlay();
       return;
     }
+    if (this._cardFullscreenController.handleExitClick(e, target)) return;
     if (this._linkedLightController?.handleClick?.(e, target)) return;
     if (this._mobileCamSwitcherController.handleClickTarget(target)) return;
     this._mobileCamSwitcherController.closeIfOutside(target);

@@ -21,6 +21,7 @@ export class CardFullscreenController {
       resolveButtonVisibility = resolveFullscreenButtonVisibility,
       getDocument = () => globalThis.document,
       preferNativeVideoFullscreen = () => host._isCatalyst?.() === true,
+      isAndroidDevice = () => host._isAndroid?.() === true,
     } = {},
   ) {
     this._host = host;
@@ -31,6 +32,7 @@ export class CardFullscreenController {
     this._resolveButtonVisibility = resolveButtonVisibility;
     this._getDocument = getDocument;
     this._preferNativeVideoFullscreen = preferNativeVideoFullscreen;
+    this._isAndroidDevice = isAndroidDevice;
   }
 
   findFullscreenVideo(element) {
@@ -99,6 +101,14 @@ export class CardFullscreenController {
     );
   }
 
+  handleExitClick(event, target) {
+    if (!target?.closest?.("[data-android-fullscreen-exit]")) return false;
+    event?.preventDefault?.();
+    event?.stopPropagation?.();
+    this.exit();
+    return true;
+  }
+
   syncButtonVisibility() {
     const host = this._host;
     const liveButton = host._$("#live-fs-btn");
@@ -106,10 +116,11 @@ export class CardFullscreenController {
     const popupMobileButton = host._$("#popup-mobile-fs-btn");
     const popupOpen = host._$("#myPopup")?.classList.contains("is-open");
     const documentTarget = this._getDocument?.();
-    const isFullscreen = Boolean(
+    const fullscreenElement =
       documentTarget?.fullscreenElement ||
-        documentTarget?.webkitFullscreenElement,
-    );
+      documentTarget?.webkitFullscreenElement ||
+      null;
+    const isFullscreen = Boolean(fullscreenElement);
     const pageId = normalizePageRoute(host._pageId);
     const visibility = this._resolveButtonVisibility({
       popupOpen: Boolean(popupOpen),
@@ -129,6 +140,19 @@ export class CardFullscreenController {
     if (popupMobileButton) {
       popupMobileButton.hidden = visibility.popupMobileFullscreenHidden;
     }
+    const showAndroidExit =
+      isFullscreen &&
+      this._isAndroidDevice?.() === true &&
+      !fullscreenElement?.querySelector?.(
+        "[data-card-view-native-fullscreen-exit]",
+      );
+    host.shadowRoot
+      ?.querySelectorAll?.("[data-android-fullscreen-exit]")
+      ?.forEach?.((button) => {
+        button.hidden = !(
+          showAndroidExit && fullscreenElement?.contains?.(button)
+        );
+      });
     host._syncTakeSnapshotButtonVisibility();
     return visibility;
   }

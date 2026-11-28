@@ -183,3 +183,70 @@ test("card fullscreen controller delegates discovery and document exit", () => {
   assert.equal(controller.exit(), true);
   assert.deepEqual(calls, [["exit", ownerDocument]]);
 });
+
+test("Android fullscreen exit controls follow only the active card fullscreen surface", () => {
+  const liveExit = { hidden: true };
+  const popupExit = { hidden: true };
+  let ownsCardViewExit = false;
+  let exits = 0;
+  const fullscreenElement = {
+    contains: (element) => element === liveExit,
+    querySelector: () => (ownsCardViewExit ? {} : null),
+  };
+  const host = {
+    _pageId: "single-view",
+    _viewMode: "single",
+    _isMobileTabletViewport: () => true,
+    _syncTakeSnapshotButtonVisibility: () => {},
+    _$: () => null,
+    shadowRoot: {
+      querySelectorAll: () => [liveExit, popupExit],
+    },
+  };
+  const controller = new CardFullscreenController(host, {
+    exitFullscreen: () => {
+      exits += 1;
+      return true;
+    },
+    getDocument: () => ({ fullscreenElement }),
+    isAndroidDevice: () => true,
+    resolveButtonVisibility: () => ({
+      liveButtonHidden: true,
+      popupControlsFullscreenHidden: true,
+      popupMobileFullscreenHidden: true,
+    }),
+  });
+
+  controller.syncButtonVisibility();
+  assert.equal(liveExit.hidden, false);
+  assert.equal(popupExit.hidden, true);
+
+  let prevented = 0;
+  let stopped = 0;
+  assert.equal(
+    controller.handleExitClick(
+      {
+        preventDefault: () => {
+          prevented += 1;
+        },
+        stopPropagation: () => {
+          stopped += 1;
+        },
+      },
+      { closest: () => liveExit },
+    ),
+    true,
+  );
+  assert.equal(exits, 1);
+  assert.equal(prevented, 1);
+  assert.equal(stopped, 1);
+
+  ownsCardViewExit = true;
+  controller.syncButtonVisibility();
+  assert.equal(liveExit.hidden, true);
+  assert.equal(popupExit.hidden, true);
+  assert.equal(
+    controller.handleExitClick(null, { closest: () => null }),
+    false,
+  );
+});

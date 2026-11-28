@@ -657,6 +657,7 @@ test("shared shell builders expose stable page region anchors", () => {
       volOn: "V",
       expand: "E",
       cameraOff: "C",
+      close: "X",
     },
     streamMuted: true,
   });
@@ -694,6 +695,10 @@ test("shared shell builders expose stable page region anchors", () => {
   assert.match(
     liveEngineWrap,
     /camera-suspended-placeholder__icon">C<\/span>/,
+  );
+  assert.match(
+    liveEngineWrap,
+    /class="android-fullscreen-exit android-fullscreen-exit--live"[^>]*data-android-fullscreen-exit[^>]* hidden>X<\/button>/,
   );
   assert.doesNotMatch(liveEngineWrap, /camera-runtime-confirmation-modal/);
   assert.match(
@@ -892,6 +897,10 @@ test("popup custom media controls include volume and place AirPlay beside fullsc
   assert.match(
     markup,
     /id="close-btn" class="close-btn round-btn"[^>]*>X<\/button>/,
+  );
+  assert.match(
+    markup,
+    /class="android-fullscreen-exit android-fullscreen-exit--popup"[^>]*data-android-fullscreen-exit[^>]* hidden>X<\/button>/,
   );
   assert.match(
     markup,

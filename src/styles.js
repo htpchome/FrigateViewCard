@@ -607,6 +607,16 @@ export const STYLES_BEFORE_CARD_VIEW = `
   #viewer:-webkit-full-screen #popup-media-fs,
   #viewer:fullscreen .popup-mobile-fs-btn,
   #viewer:-webkit-full-screen .popup-mobile-fs-btn{display:none !important;}
+  .android-fullscreen-exit[hidden]{display:none !important;}
+  #live-stage:is(:fullscreen,:-webkit-full-screen) .android-fullscreen-exit--live:not([hidden]),
+  .popup-body:is(:fullscreen,:-webkit-full-screen) > .android-fullscreen-exit--popup:not([hidden]){
+    position:absolute;z-index:1200;top:max(8px,env(safe-area-inset-top,0px));right:max(8px,env(safe-area-inset-right,0px));
+    display:inline-flex !important;align-items:center;justify-content:center;width:36px;height:36px;min-width:36px;min-height:36px;margin:0;padding:5px;
+    border:1px solid var(--fvc-media-overlay-border);border-radius:50%;color:var(--fvc-media-overlay-text);background:var(--fvc-media-overlay-bg);
+    background-image:none;box-shadow:var(--fvc-media-overlay-shadow);appearance:none;-webkit-appearance:none;cursor:pointer;
+    backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+  }
+  .android-fullscreen-exit svg{width:24px;height:24px;pointer-events:none;}
   .popup-body:fullscreen #popup-media-fs,
   .popup-body:fullscreen .popup-mobile-fs-btn{display:none !important;}
   .popup-body:-webkit-full-screen #popup-media-fs,
@@ -635,8 +645,8 @@ export const STYLES_BEFORE_CARD_VIEW = `
   #viewer:-webkit-full-screen img.snap{cursor:default;}
   .popup-body:fullscreen{position:relative;box-sizing:border-box;width:100%;height:100%;padding:0;gap:0;overflow:hidden;align-items:center;justify-content:center;background:#000;}
   .popup-body:-webkit-full-screen{position:relative;box-sizing:border-box;width:100%;height:100%;padding:0;gap:0;overflow:hidden;align-items:center;justify-content:center;background:#000;}
-  .popup-body:fullscreen > :not(#viewer):not(#popup-media-controls){display:none !important;}
-  .popup-body:-webkit-full-screen > :not(#viewer):not(#popup-media-controls){display:none !important;}
+  .popup-body:fullscreen > :not(#viewer):not(#popup-media-controls):not(.android-fullscreen-exit--popup){display:none !important;}
+  .popup-body:-webkit-full-screen > :not(#viewer):not(#popup-media-controls):not(.android-fullscreen-exit--popup){display:none !important;}
   .popup-body:fullscreen #viewer{display:flex !important;width:100%;height:100%;max-width:none;max-height:none;min-height:0;aspect-ratio:auto;border-radius:0;background:#000;}
   .popup-body:-webkit-full-screen #viewer{display:flex !important;width:100%;height:100%;max-width:none;max-height:none;min-height:0;aspect-ratio:auto;border-radius:0;background:#000;}
   .popup-body:fullscreen #viewer video{object-fit:contain;}

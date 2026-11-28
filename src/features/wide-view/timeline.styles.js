@@ -19,7 +19,7 @@ export const WIDE_VIEW_TIMELINE_STYLES = `
     box-sizing: border-box;
     overflow: hidden;
     color: var(--c-text);
-    background: var(--c-bg-main);
+    background: transparent;
     border-right: 1px solid var(--c-border2);
     box-shadow: var(--fvc-shadow-m);
     transform: translateX(calc(-100% - 2px));
@@ -34,6 +34,9 @@ export const WIDE_VIEW_TIMELINE_STYLES = `
     transition: transform 180ms ease, visibility 0s linear 0s;
   }
   .card .wide-timeline-push .wide-timeline-panel {box-shadow:none;}
+  .card .wide-timeline-overlay .wide-timeline-panel {
+    background:var(--ha-card-background,var(--c-bg-main));
+  }
   .card .wide-timeline-width-resizing,
   .card .wide-timeline-width-resizing * {cursor:col-resize!important;user-select:none;}
   .card.catalyst-client .wide-timeline-width-resizing,
@@ -118,7 +121,7 @@ export const WIDE_VIEW_TIMELINE_STYLES = `
     overflow:hidden;
     border:1px solid var(--c-border2);
     border-radius:15px;
-    background:var(--c-bg-main);
+    background:transparent;
   }
   .card .wide-timeline-scale button {
     display:flex;
