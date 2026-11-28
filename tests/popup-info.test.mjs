@@ -261,11 +261,8 @@ test("popup fullscreen keeps the custom media controls with the video", () => {
     STYLES,
     /\.popup-body:fullscreen > :not\(#viewer\):not\(#popup-media-controls\)\{display:none !important;\}/,
   );
-  assert.doesNotMatch(STYLES, /android-fullscreen-exit--popup:not\(\[hidden\]\)/);
-  assert.doesNotMatch(
-    STYLES,
-    /\.popup-body:fullscreen[^{}]*,\s*\.popup-body:-webkit-full-screen/,
-  );
+  assert.doesNotMatch(STYLES, /#live-stage:fullscreen \.live-fs-btn/);
+  assert.doesNotMatch(STYLES, /\.popup-body:fullscreen #popup-media-fs/);
 });
 
 test("desktop popup metadata resize handle is centered and enlarged", () => {

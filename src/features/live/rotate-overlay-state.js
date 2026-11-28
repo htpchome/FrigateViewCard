@@ -93,7 +93,6 @@ export const resolveRotateOverlayState = ({
 
 export const resolveFullscreenButtonVisibility = ({
   popupOpen = false,
-  isFullscreen = false,
   inGridMode = false,
   isMobileTabletViewport = false,
   showLiveFullscreenOnMobile = false,
@@ -102,14 +101,13 @@ export const resolveFullscreenButtonVisibility = ({
     liveButtonHidden: Boolean(
       (isMobileTabletViewport && !showLiveFullscreenOnMobile) ||
         popupOpen ||
-        isFullscreen ||
         inGridMode,
     ),
     popupControlsFullscreenHidden: Boolean(
-      isMobileTabletViewport || isFullscreen,
+      isMobileTabletViewport,
     ),
     popupMobileFullscreenHidden: Boolean(
-      !isMobileTabletViewport || isFullscreen,
+      !isMobileTabletViewport,
     ),
   };
 };

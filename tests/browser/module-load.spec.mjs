@@ -1045,7 +1045,7 @@ test("Android tablet clients can request the Grid runtime", async ({
   });
 });
 
-test("Android clients expose a close control on the active fullscreen media surface", async ({
+test("native fullscreen reuses the existing controls as exit toggles", async ({
   browser,
 }) => {
   const context = await browser.newContext({
@@ -1069,16 +1069,16 @@ test("Android clients expose a close control on the active fullscreen media surf
     card._renderShell();
 
     const liveStage = card.shadowRoot.querySelector("#live-stage");
-    const popupBody = card.shadowRoot.querySelector(".popup-body");
-    const liveExit = card.shadowRoot.querySelector(
-      ".android-fullscreen-exit--live",
-    );
+    const liveButton = card.shadowRoot.querySelector("#live-fs-btn");
     const viewer = card.shadowRoot.querySelector("#viewer");
     viewer.innerHTML = "<video></video>";
     card._popupMediaControlsController.ensurePlaybackButtons("clip");
-    const popupExit = viewer.querySelector(".android-fullscreen-exit--popup");
-    let fullscreenElement = liveStage;
+    const popupButton = viewer.querySelector("#popup-mobile-fs-btn");
+    const popup = card.shadowRoot.querySelector("#myPopup");
+    const popupBody = viewer.closest(".popup-body");
+    const enterIcon = liveButton.innerHTML;
     let exits = 0;
+    let fullscreenElement = liveStage;
     card._cardFullscreenController._getDocument = () => ({
       fullscreenElement,
     });
@@ -1090,21 +1090,28 @@ test("Android clients expose a close control on the active fullscreen media surf
     card._syncFullscreenButtonsVisibility();
     const liveState = {
       android: card._isAndroid(),
-      liveHidden: liveExit.hidden,
-      popupHidden: popupExit.hidden,
-      liveControlLayer: liveExit.closest("#live-playback-controls")?.id || "",
-      popupControlLayer:
-        popupExit.closest("#popup-playback-controls")?.id || "",
+      id: liveButton.id,
+      hidden: liveButton.hidden,
+      pressed: liveButton.getAttribute("aria-pressed"),
+      translationKey: liveButton.getAttribute("data-fvc-i18n-title"),
+      iconChanged: liveButton.innerHTML !== enterIcon,
+      duplicateExitControls: card.shadowRoot.querySelectorAll(
+        "[data-android-fullscreen-exit]",
+      ).length,
     };
-    liveExit.click();
+    card._liveMediaToolbarController.handleClick(liveButton);
 
+    popup.classList.add("is-open");
     fullscreenElement = popupBody;
     card._syncFullscreenButtonsVisibility();
     const popupState = {
-      liveHidden: liveExit.hidden,
-      popupHidden: popupExit.hidden,
+      id: popupButton.id,
+      hidden: popupButton.hidden,
+      pressed: popupButton.getAttribute("aria-pressed"),
+      translationKey: popupButton.getAttribute("data-fvc-i18n-title"),
+      iconMatchesLiveExit: popupButton.innerHTML === liveButton.innerHTML,
     };
-    popupExit.click();
+    card._popupToolbarController.handleClick(popupButton);
 
     return { liveState, popupState, exits };
   });
@@ -1113,14 +1120,19 @@ test("Android clients expose a close control on the active fullscreen media surf
   expect(state).toEqual({
     liveState: {
       android: true,
-      liveHidden: false,
-      popupHidden: true,
-      liveControlLayer: "live-playback-controls",
-      popupControlLayer: "popup-playback-controls",
+      id: "live-fs-btn",
+      hidden: false,
+      pressed: "true",
+      translationKey: "runtime.cardView.exitFullscreen",
+      iconChanged: true,
+      duplicateExitControls: 0,
     },
     popupState: {
-      liveHidden: true,
-      popupHidden: false,
+      id: "popup-mobile-fs-btn",
+      hidden: false,
+      pressed: "true",
+      translationKey: "runtime.cardView.exitFullscreen",
+      iconMatchesLiveExit: true,
     },
     exits: 2,
   });

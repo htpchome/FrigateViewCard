@@ -36,6 +36,7 @@ export const ptz = "<svg  fill=\"currentColor\" viewBox=\"0 0 24 24\"><path d=\"
 export const calendar = "<svg viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M19 3h-1V1h-2v2H8V1H6v2H5c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 18H5V8h14v13z\"/></svg>";
 export const filter = "<svg viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z\"/></svg>";
 export const expand = "<svg viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z\"/></svg>";
+export const fullscreenExit = "<svg viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M14 14h5v2h-3v3h-2v-5M5 14h5v5H8v-3H5v-2M8 5h2v5H5V8h3V5m11 3v2h-5V5h2v3h3Z\"/></svg>";
 export const rotate = "<svg viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M12 6v3l4-4-4-4v3c-4.42 0-8 3.58-8 8 0 1.57.46 3.03 1.24 4.26L6.7 14.8A5.87 5.87 0 0 1 6 12c0-3.31 2.69-6 6-6zm6.76 1.74L17.3 9.2A5.87 5.87 0 0 1 18 12c0 3.31-2.69 6-6 6v-3l-4 4 4 4v-3c4.42 0 8-3.58 8-8 0-1.57-.46-3.03-1.24-4.26z\"/></svg>";
 export const presentationPlay = "<svg viewBox=\"0 0 24 24\" style=\"width:24px;height:24px\"><path fill=\"currentColor\" d=\"M2,3H22C23.1,3 24,3.9 24,5V17C24,18.1 23.1,19 22,19H16V21H8V19H2C0.9,19 0,18.1 0,17V5C0,3.9 0.9,3 2,3M2,5V17H22V5H2M10,8V14L16,11L10,8Z\" /></svg>";
 export const presentationPlayActive = presentationPlay;
@@ -99,6 +100,7 @@ export const ICONS = {
   calendar,
   filter,
   expand,
+  fullscreenExit,
   rotate,
   presentationPlay,
   presentationPlayActive,

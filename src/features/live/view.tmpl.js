@@ -97,14 +97,6 @@ export function buildLiveFullscreenControlMarkup({
   return `<button class="${visualButtonClass} live-fs-btn" id="live-fs-btn" data-fvc-region="live-fullscreen" title="Fullscreen live" aria-label="Fullscreen live" data-fvc-i18n-title="runtime.live.fullscreen" data-fvc-i18n-aria-label="runtime.live.fullscreen">${icons.expand}</button>`;
 }
 
-export function buildAndroidFullscreenExitControlMarkup({
-  icons,
-  buttonClass = "square-btn",
-}) {
-  const visualButtonClass = resolveLiveControlButtonClass(buttonClass);
-  return `<button class="${visualButtonClass} android-fullscreen-exit android-fullscreen-exit--live" type="button" data-android-fullscreen-exit title="Exit Fullscreen" aria-label="Exit Fullscreen" data-fvc-i18n-title="runtime.cardView.exitFullscreen" data-fvc-i18n-aria-label="runtime.cardView.exitFullscreen" hidden>${icons.close || ""}</button>`;
-}
-
 export function buildLivePictureInPictureControlMarkup({
   icons,
   buttonClass = "square-btn",
@@ -169,7 +161,6 @@ export function buildLivePlaybackControlsMarkup(regions = {}) {
               ${regions.liveCameraPower || ""}
               ${regions.livePictureInPicture || ""}
               ${regions.liveTakeSnapshot || ""}
-              ${regions.androidFullscreenExit || ""}
               ${regions.liveFullscreen || ""}
               ${regions.liveMute || ""}
             </div>`;

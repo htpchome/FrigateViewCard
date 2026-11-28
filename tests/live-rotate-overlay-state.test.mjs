@@ -259,7 +259,7 @@ test("resolveRotateOverlayState distinguishes idle and deactivate outcomes", () 
   );
 });
 
-test("resolveFullscreenButtonVisibility hides controls for popup rotation and fullscreen constraints", () => {
+test("resolveFullscreenButtonVisibility keeps the active fullscreen toggle available", () => {
   assert.deepEqual(
     resolveFullscreenButtonVisibility({
       popupOpen: false,
@@ -323,7 +323,7 @@ test("resolveFullscreenButtonVisibility hides controls for popup rotation and fu
     }),
     {
       liveButtonHidden: true,
-      popupControlsFullscreenHidden: true,
+      popupControlsFullscreenHidden: false,
       popupMobileFullscreenHidden: true,
     },
   );

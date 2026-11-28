@@ -21,7 +21,8 @@ export class CardFullscreenController {
       resolveButtonVisibility = resolveFullscreenButtonVisibility,
       getDocument = () => globalThis.document,
       preferNativeVideoFullscreen = () => host._isCatalyst?.() === true,
-      isAndroidDevice = () => host._isAndroid?.() === true,
+      icons = {},
+      translate = (key) => key,
     } = {},
   ) {
     this._host = host;
@@ -32,7 +33,8 @@ export class CardFullscreenController {
     this._resolveButtonVisibility = resolveButtonVisibility;
     this._getDocument = getDocument;
     this._preferNativeVideoFullscreen = preferNativeVideoFullscreen;
-    this._isAndroidDevice = isAndroidDevice;
+    this._icons = icons;
+    this._translate = translate;
   }
 
   findFullscreenVideo(element) {
@@ -56,6 +58,7 @@ export class CardFullscreenController {
 
   request(element, options = {}) {
     if (!element) return false;
+    if (this._fullscreenElement()) return this.exit();
     let video = options.preferLive
       ? this.findVideoDeep(this._host._$("#engine")) ||
         this.findVideoDeep(this._host._engine)
@@ -101,12 +104,35 @@ export class CardFullscreenController {
     );
   }
 
-  handleExitClick(event, target) {
-    if (!target?.closest?.("[data-android-fullscreen-exit]")) return false;
-    event?.preventDefault?.();
-    event?.stopPropagation?.();
-    this.exit();
-    return true;
+  _fullscreenElement() {
+    const documentTarget = this._getDocument?.();
+    return (
+      documentTarget?.fullscreenElement ||
+      documentTarget?.webkitFullscreenElement ||
+      null
+    );
+  }
+
+  _syncTogglePresentation(button, isFullscreen, enterTranslationKey) {
+    if (!button) return;
+    const translationKey = isFullscreen
+      ? "runtime.cardView.exitFullscreen"
+      : enterTranslationKey;
+    const fallbackLabel = isFullscreen ? "Exit Fullscreen" : "Fullscreen";
+    const translatedLabel = this._translate?.(translationKey);
+    const label =
+      translatedLabel && translatedLabel !== translationKey
+        ? translatedLabel
+        : fallbackLabel;
+    button.innerHTML = isFullscreen
+      ? this._icons.fullscreenExit || ""
+      : this._icons.expand || "";
+    button.title = label;
+    button.setAttribute?.("aria-label", label);
+    button.setAttribute?.("aria-pressed", String(isFullscreen));
+    button.setAttribute?.("data-fvc-i18n-title", translationKey);
+    button.setAttribute?.("data-fvc-i18n-aria-label", translationKey);
+    button.classList?.toggle?.("is-fullscreen-exit", isFullscreen);
   }
 
   syncButtonVisibility() {
@@ -115,11 +141,7 @@ export class CardFullscreenController {
     const popupControlsButton = host._$("#popup-media-fs");
     const popupMobileButton = host._$("#popup-mobile-fs-btn");
     const popupOpen = host._$("#myPopup")?.classList.contains("is-open");
-    const documentTarget = this._getDocument?.();
-    const fullscreenElement =
-      documentTarget?.fullscreenElement ||
-      documentTarget?.webkitFullscreenElement ||
-      null;
+    const fullscreenElement = this._fullscreenElement();
     const isFullscreen = Boolean(fullscreenElement);
     const pageId = normalizePageRoute(host._pageId);
     const visibility = this._resolveButtonVisibility({
@@ -140,19 +162,21 @@ export class CardFullscreenController {
     if (popupMobileButton) {
       popupMobileButton.hidden = visibility.popupMobileFullscreenHidden;
     }
-    const showAndroidExit =
-      isFullscreen &&
-      this._isAndroidDevice?.() === true &&
-      !fullscreenElement?.querySelector?.(
-        "[data-card-view-native-fullscreen-exit]",
-      );
-    host.shadowRoot
-      ?.querySelectorAll?.("[data-android-fullscreen-exit]")
-      ?.forEach?.((button) => {
-        button.hidden = !(
-          showAndroidExit && fullscreenElement?.contains?.(button)
-        );
-      });
+    this._syncTogglePresentation(
+      liveButton,
+      isFullscreen,
+      "runtime.live.fullscreen",
+    );
+    this._syncTogglePresentation(
+      popupControlsButton,
+      isFullscreen,
+      "runtime.popup.fullscreen",
+    );
+    this._syncTogglePresentation(
+      popupMobileButton,
+      isFullscreen,
+      "runtime.popup.fullscreen",
+    );
     host._syncTakeSnapshotButtonVisibility();
     return visibility;
   }

@@ -30,7 +30,6 @@ import { buildPopupShellMarkup } from "../src/features/popup/shell.tmpl.js";
 import { STYLES } from "../src/styles.js";
 import { buildSingleViewMainLayoutShellMarkup } from "../src/features/single-view/page.tmpl.js";
 import {
-  buildAndroidFullscreenExitControlMarkup,
   buildLiveCameraRuntimeConfirmationMarkup,
   buildLiveEngineWrapMarkup,
   buildLiveCameraPowerControlMarkup,
@@ -673,9 +672,6 @@ test("shared shell builders expose stable page region anchors", () => {
   const liveTakeSnapshot = buildLiveTakeSnapshotControlMarkup({
     icons: { takeSnapshot: "S" },
   });
-  const androidFullscreenExit = buildAndroidFullscreenExitControlMarkup({
-    icons: { close: "X" },
-  });
   const liveCameraPower = buildLiveCameraPowerControlMarkup({
     icons: { power: "O" },
     suspended: true,
@@ -745,10 +741,6 @@ test("shared shell builders expose stable page region anchors", () => {
     /^<button[^>]*class="square-btn live-take-snapshot-btn"[^>]*id="live-take-snapshot-btn"[^>]*data-fvc-region="live-take-snapshot"/,
   );
   assert.match(liveTakeSnapshot, /title="Take Snapshot"[^>]*>S<\/button>$/);
-  assert.match(
-    androidFullscreenExit,
-    /class="square-btn android-fullscreen-exit android-fullscreen-exit--live"[^>]*data-android-fullscreen-exit[^>]* hidden>X<\/button>/,
-  );
   assert.match(liveMute, /class="square-btn mute-btn"/);
   assert.match(
     liveCameraPower,
@@ -762,13 +754,12 @@ test("shared shell builders expose stable page region anchors", () => {
     liveCameraPower,
     livePictureInPicture,
     liveTakeSnapshot,
-    androidFullscreenExit,
     liveFullscreen,
     liveMute,
   });
   assert.match(
     livePlaybackControls,
-    /live-camera-power-btn[\s\S]*?live-pip-btn[\s\S]*?live-take-snapshot-btn[\s\S]*?android-fullscreen-exit[\s\S]*?live-fs-btn[\s\S]*?mute-btn/,
+    /live-camera-power-btn[\s\S]*?live-pip-btn[\s\S]*?live-take-snapshot-btn[\s\S]*?live-fs-btn[\s\S]*?mute-btn/,
   );
 
   const mobileLiveFullscreen = buildLiveFullscreenControlMarkup({

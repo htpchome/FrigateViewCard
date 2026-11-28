@@ -112,9 +112,16 @@ test("Catalyst fullscreen targets selected live and popup videos through native 
 });
 
 test("card fullscreen controller synchronizes live and popup controls", () => {
-  const liveButton = {};
-  const popupControlsButton = {};
-  const popupMobileButton = {};
+  const createButton = () => ({
+    attributes: {},
+    classList: { toggle: () => {} },
+    setAttribute(name, value) {
+      this.attributes[name] = value;
+    },
+  });
+  const liveButton = createButton();
+  const popupControlsButton = createButton();
+  const popupMobileButton = createButton();
   const popup = { classList: { contains: () => true } };
   const visibility = {
     liveButtonHidden: true,
@@ -140,6 +147,9 @@ test("card fullscreen controller synchronizes live and popup controls", () => {
   };
   const controller = new CardFullscreenController(host, {
     getDocument: () => ({ fullscreenElement: {} }),
+    icons: { expand: "expand-icon", fullscreenExit: "exit-icon" },
+    translate: (key) =>
+      key === "runtime.cardView.exitFullscreen" ? "Leave Fullscreen" : key,
     resolveButtonVisibility: (context) => {
       visibilityContext = context;
       return visibility;
@@ -157,6 +167,14 @@ test("card fullscreen controller synchronizes live and popup controls", () => {
   assert.equal(liveButton.hidden, true);
   assert.equal(popupControlsButton.hidden, false);
   assert.equal(popupMobileButton.hidden, true);
+  assert.equal(liveButton.innerHTML, "exit-icon");
+  assert.equal(popupControlsButton.innerHTML, "exit-icon");
+  assert.equal(popupControlsButton.title, "Leave Fullscreen");
+  assert.equal(popupControlsButton.attributes["aria-pressed"], "true");
+  assert.equal(
+    popupControlsButton.attributes["data-fvc-i18n-title"],
+    "runtime.cardView.exitFullscreen",
+  );
   assert.equal(snapshotSyncs, 1);
 });
 
@@ -184,69 +202,32 @@ test("card fullscreen controller delegates discovery and document exit", () => {
   assert.deepEqual(calls, [["exit", ownerDocument]]);
 });
 
-test("Android fullscreen exit controls follow only the active card fullscreen surface", () => {
-  const liveExit = { hidden: true };
-  const popupExit = { hidden: true };
-  let ownsCardViewExit = false;
+test("existing fullscreen controls toggle document fullscreen entry and exit", () => {
+  const surface = { querySelector: () => null };
+  const documentTarget = { fullscreenElement: null };
+  let requests = 0;
   let exits = 0;
-  const fullscreenElement = {
-    contains: (element) => element === liveExit,
-    querySelector: () => (ownsCardViewExit ? {} : null),
-  };
-  const host = {
-    _pageId: "single-view",
-    _viewMode: "single",
-    _isMobileTabletViewport: () => true,
-    _syncTakeSnapshotButtonVisibility: () => {},
-    _$: () => null,
-    shadowRoot: {
-      querySelectorAll: () => [liveExit, popupExit],
-    },
-  };
+  const host = { ownerDocument: documentTarget };
   const controller = new CardFullscreenController(host, {
+    findFullscreenMedia: () => null,
+    findNestedVideo: () => null,
+    requestFullscreen: () => {
+      requests += 1;
+      return true;
+    },
     exitFullscreen: () => {
       exits += 1;
       return true;
     },
-    getDocument: () => ({ fullscreenElement }),
-    isAndroidDevice: () => true,
-    resolveButtonVisibility: () => ({
-      liveButtonHidden: true,
-      popupControlsFullscreenHidden: true,
-      popupMobileFullscreenHidden: true,
-    }),
+    getDocument: () => documentTarget,
   });
 
-  controller.syncButtonVisibility();
-  assert.equal(liveExit.hidden, false);
-  assert.equal(popupExit.hidden, true);
+  assert.equal(controller.request(surface), true);
+  assert.equal(requests, 1);
+  assert.equal(exits, 0);
 
-  let prevented = 0;
-  let stopped = 0;
-  assert.equal(
-    controller.handleExitClick(
-      {
-        preventDefault: () => {
-          prevented += 1;
-        },
-        stopPropagation: () => {
-          stopped += 1;
-        },
-      },
-      { closest: () => liveExit },
-    ),
-    true,
-  );
+  documentTarget.fullscreenElement = surface;
+  assert.equal(controller.request(surface), true);
+  assert.equal(requests, 1);
   assert.equal(exits, 1);
-  assert.equal(prevented, 1);
-  assert.equal(stopped, 1);
-
-  ownsCardViewExit = true;
-  controller.syncButtonVisibility();
-  assert.equal(liveExit.hidden, true);
-  assert.equal(popupExit.hidden, true);
-  assert.equal(
-    controller.handleExitClick(null, { closest: () => null }),
-    false,
-  );
 });

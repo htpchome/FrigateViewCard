@@ -120,7 +120,6 @@ import { createLiveLifecycleControllers } from "../features/live/lifecycle-compo
 import {
   buildLiveCameraRuntimeConfirmationMarkup,
   buildLiveEngineWrapMarkup,
-  buildAndroidFullscreenExitControlMarkup,
   buildLiveFullscreenControlMarkup,
   buildLivePictureInPictureControlMarkup,
   buildRotateOverlayDismissButtonMarkup,
@@ -257,7 +256,10 @@ export class FrigateViewCard extends HTMLElement {
         singleViewPageId: PAGE_IDS.singleView,
       }),
     );
-    this._cardFullscreenController = new CardFullscreenController(this);
+    this._cardFullscreenController = new CardFullscreenController(this, {
+      icons: ICONS,
+      translate: (key) => this._localization.t(key),
+    });
     this._localization = createLocalizationController({
       onLanguageLoaded: () => this._applyLocalizationLanguageChange(),
     });
@@ -2893,10 +2895,6 @@ export class FrigateViewCard extends HTMLElement {
         icons: ICONS,
         buttonClass: shellProfile?.liveTakeSnapshotButtonClass,
       }),
-      androidFullscreenExit: buildAndroidFullscreenExitControlMarkup({
-        icons: ICONS,
-        buttonClass: shellProfile?.liveFullscreenButtonClass,
-      }),
       liveMute: this._liveAudioController.buildControlMarkup({
         buttonClass: shellProfile?.liveMuteButtonClass,
       }),
@@ -3612,7 +3610,6 @@ export class FrigateViewCard extends HTMLElement {
       this._dismissRotateOverlay();
       return;
     }
-    if (this._cardFullscreenController.handleExitClick(e, target)) return;
     if (this._linkedLightController?.handleClick?.(e, target)) return;
     if (this._mobileCamSwitcherController.handleClickTarget(target)) return;
     this._mobileCamSwitcherController.closeIfOutside(target);

@@ -405,20 +405,6 @@ export class PopupMediaControlsSurfaceController {
       translationKey: "runtime.popup.takeSnapshot",
       icon: this._icons.takeSnapshot,
     });
-    const fullscreenExitButton = isVideo
-      ? appendButton({
-          id: "popup-android-fullscreen-exit",
-          className: "android-fullscreen-exit android-fullscreen-exit--popup",
-          title: "Exit Fullscreen",
-          translationKey: "runtime.cardView.exitFullscreen",
-          icon: this._icons.close,
-        })
-      : null;
-    if (fullscreenExitButton) {
-      fullscreenExitButton.setAttribute("data-android-fullscreen-exit", "");
-      fullscreenExitButton.hidden = true;
-    }
-
     if (!isVideo) {
       this._onClearPictureInPicture("popup");
       this._onSyncFullscreenButtons();
