@@ -20,6 +20,7 @@ export const createInitialCardRuntimeState = ({ singleViewPageId }) => ({
   _eventsMode: "camera",
   _events: [],
   _recordings: [],
+  _recordingsLoadingSlots: [],
   _reviews: [],
   _kept: [],
   _tab: "alerts",

@@ -2163,6 +2163,7 @@ test("loadWindowRecordings resolves day bounds without card-owned recordings wra
   await controller.loadWindowRecordings("frigate", "front", 150);
 
   assert.deepEqual(calls, [
+    "renderList",
     {
       type: "frigate/recordings/get",
       instance_id: "frigate",
@@ -2170,6 +2171,7 @@ test("loadWindowRecordings resolves day bounds without card-owned recordings wra
       after: 100,
       before: 199,
     },
+    "renderList",
     "renderList",
     "renderList",
   ]);
@@ -2215,9 +2217,12 @@ test("loadWindowRecordings paints progressive cold-load results as they arrive",
         assert.equal(clientId, "frigate");
         assert.equal(camera, "front");
         assert.equal(before, 400);
-        onProgress(newest, { complete: false });
+        onProgress(newest, {
+          chunk: { start: 100, end: 400 },
+          complete: false,
+        });
         await new Promise((resolve) => setImmediate(resolve));
-        onProgress(complete, { complete: true });
+        onProgress(complete, { chunk: null, complete: true });
         return complete;
       },
     },
@@ -2228,11 +2233,11 @@ test("loadWindowRecordings paints progressive cold-load results as they arrive",
   const load = controller.loadWindowRecordings("frigate", "front", 400);
 
   assert.deepEqual(host._recordings, newest);
-  assert.deepEqual(renders, [newest]);
+  assert.deepEqual(renders, [[], newest]);
 
   assert.deepEqual(await load, complete);
   assert.deepEqual(host._recordings, complete);
-  assert.deepEqual(renders, [newest, complete]);
+  assert.deepEqual(renders, [[], newest, complete]);
   assert.deepEqual(host._camCache["camera.front"].recordings, complete);
 });
 

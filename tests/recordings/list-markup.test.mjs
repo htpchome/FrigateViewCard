@@ -13,6 +13,23 @@ test("buildRecordingsListMarkup returns empty markup when there are no recording
   );
 });
 
+test("buildRecordingsListMarkup renders non-interactive hourly skeleton rows", () => {
+  const html = buildRecordingsListMarkup({
+    recordings: [{
+      start_time: 3_600,
+      end_time: 7_200,
+      _fvc_group_member: "B",
+      _fvc_loading: true,
+    }],
+  });
+
+  assert.match(html, /recording-row-loading/);
+  assert.match(html, /recording-skeleton-line-title/);
+  assert.match(html, /recording-group-member">B/);
+  assert.doesNotMatch(html, /data-rs=/);
+  assert.doesNotMatch(html, /data-rec-dl-start=/);
+});
+
 test("buildRecordingsListMarkup renders duration and event count for finished recordings", () => {
   const html = buildRecordingsListMarkup({
     recordings: [{ start_time: 100, end_time: 225, events: 3 }],

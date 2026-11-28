@@ -194,7 +194,7 @@ import {
   RecordingsDayCache,
   RecordingsSwipeController,
   resetRecordingsDayCache,
-  splitRecordingsHourly,
+  resolveRecordingHourlyRows,
 } from "../features/recordings/index.js";
 import { LazyRecordingsBrowseNavController } from "../features/recordings/runtime.loader.js";
 import {
@@ -3380,9 +3380,11 @@ export class FrigateViewCard extends HTMLElement {
   }
 
   _recordingsViewRows(recs) {
-    return splitRecordingsHourly(recs, this._winEnd || Date.now() / 1000).sort(
-      (a, b) => b.start_time - a.start_time,
-    );
+    return resolveRecordingHourlyRows({
+      recordings: recs,
+      loadingSlots: this._recordingsLoadingSlots,
+      nowSec: this._winEnd || Date.now() / 1000,
+    });
   }
 
   _createRecordingsSwipeStage(direction, incomingHtml) {

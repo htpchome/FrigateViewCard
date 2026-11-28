@@ -214,8 +214,8 @@ export class RecordingsBrowseNavController {
     cam,
     {
       before = null,
-      chunkSeconds = 6 * 60 * 60,
-      newestChunkSeconds = 60 * 60,
+      chunkSeconds = 60 * 60,
+      newestChunkSeconds = null,
       onProgress = null,
     } = {},
   ) {
@@ -255,7 +255,7 @@ export class RecordingsBrowseNavController {
               fetchedAt: Date.now(),
             });
           }
-          if ((accumulated.length || complete) && onProgress) {
+          if (onProgress) {
             try {
               onProgress(accumulated, {
                 chunk,

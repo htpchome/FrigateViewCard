@@ -18,8 +18,10 @@ export {
 
 export {
   buildRecordingsDayFetchChunks,
+  buildRecordingLoadingSlots,
   resolveOffsetRecordingsDayBounds,
   resolveRecordingsDayBounds,
+  settleRecordingLoadingSlot,
 } from "./utils/day.js";
 
 export {
@@ -51,6 +53,7 @@ export {
   resolveClosestRecordingAvailableTime,
   resolveRecordingAvailableRanges,
   resolveRecordingMediaTime,
+  resolveRecordingHourlyRows,
   resolveRecordingSegmentTimelineRange,
   resolveRecordingTimelineTime,
   resolveRecordingUnavailableRanges,

@@ -12,7 +12,11 @@ import {
 import { fetchWindowedItems } from "../../data/window-fetch.js";
 import { buildRecordingsDayCacheKey } from "../recordings/utils/availability.js";
 import { ensureRecordingsDayCache } from "../recordings/day-cache.js";
-import { resolveRecordingsDayBounds } from "../recordings/utils/day.js";
+import {
+  buildRecordingLoadingSlots,
+  resolveRecordingsDayBounds,
+  settleRecordingLoadingSlot,
+} from "../recordings/utils/day.js";
 import {
   cameraGroupMemberConfig,
   cameraMemberEntities,
@@ -1999,6 +2003,13 @@ export class BrowseWindowLoaderController {
     const bounds = this._resolveRecordingsDayBounds(before);
     const cacheKey = buildRecordingsDayCacheKey(clientId, cam, bounds);
     const dayCache = ensureRecordingsDayCache(this._host);
+    this._host._recordingsLoadingSlots = [];
+    const primaryEntity = this._host._activeCam?.entity || "";
+    const primaryMember = isCameraGroup(this._host._activeCam) ? "A" : "";
+    const primaryLoadingContext = {
+      entity: primaryEntity,
+      member: primaryMember,
+    };
     const secondaryTask = isCameraGroup(this._host._activeCam)
       ? this._loadActiveGroupSecondaryRecordings(before, bounds)
       : Promise.resolve([]);
@@ -2019,6 +2030,12 @@ export class BrowseWindowLoaderController {
         cam,
         bounds,
         cachedRecordings,
+      );
+    } else {
+      this._addRecordingLoadingSlots(
+        bounds,
+        before,
+        primaryLoadingContext,
       );
     }
 
@@ -2044,8 +2061,15 @@ export class BrowseWindowLoaderController {
           forceRefresh: hasCached,
           progressive: !hasCached,
           before,
-          onProgress: (partialRecordings) => {
+          onProgress: (partialRecordings, state = {}) => {
+            if (!this._recordingsContextMatches(clientId, cam, bounds)) {
+              return;
+            }
             lastProgressRecordings = partialRecordings;
+            this._settleRecordingLoadingSlot(
+              state.chunk,
+              primaryEntity,
+            );
             this._publishRecordingsDay(
               clientId,
               cam,
@@ -2058,8 +2082,14 @@ export class BrowseWindowLoaderController {
       if (recordings !== lastProgressRecordings) {
         this._publishRecordingsDay(clientId, cam, bounds, recordings);
       }
+      if (this._recordingsContextMatches(clientId, cam, bounds)) {
+        this._clearRecordingLoadingSlots(primaryEntity);
+      }
       return await finishGroup(recordings);
     } catch (_) {
+      if (this._recordingsContextMatches(clientId, cam, bounds)) {
+        this._clearRecordingLoadingSlots(primaryEntity);
+      }
       if (!hasCached && this._recordingsContextMatches(clientId, cam, bounds)) {
         this._host._recordings = [];
         this.cacheActiveCamSlice("recordings", this._host._recordings);
@@ -2087,6 +2117,11 @@ export class BrowseWindowLoaderController {
     if (hasCached) {
       cache.recordings = cachedRecordings;
       this.publishActiveGroupCombined("recordings");
+    } else {
+      this._addRecordingLoadingSlots(bounds, before, {
+        entity: context.entity,
+        member: "B",
+      });
     }
     const todayBounds = this._resolveRecordingsDayBounds(
       Math.floor(Date.now() / 1000),
@@ -2106,10 +2141,14 @@ export class BrowseWindowLoaderController {
           forceRefresh: hasCached,
           progressive: !hasCached,
           before,
-          onProgress: (partialRecordings) => {
+          onProgress: (partialRecordings, state = {}) => {
             if (!this._activeGroupContextMatches(primaryEntity, before)) {
               return;
             }
+            this._settleRecordingLoadingSlot(
+              state.chunk,
+              context.entity,
+            );
             cache.recordings = Array.isArray(partialRecordings)
               ? partialRecordings
               : [];
@@ -2119,11 +2158,63 @@ export class BrowseWindowLoaderController {
       );
       if (!this._activeGroupContextMatches(primaryEntity, before)) return [];
       cache.recordings = Array.isArray(recordings) ? recordings : [];
+      this._clearRecordingLoadingSlots(context.entity);
       this.publishActiveGroupCombined("recordings");
       return cache.recordings;
     } catch (_) {
-      if (!hasCached) cache.recordings = [];
+      if (this._activeGroupContextMatches(primaryEntity, before)) {
+        this._clearRecordingLoadingSlots(context.entity);
+        if (!hasCached) cache.recordings = [];
+      }
       return cachedRecordings;
+    }
+  }
+
+  _addRecordingLoadingSlots(bounds, before, context) {
+    const additions = buildRecordingLoadingSlots({
+      bounds,
+      before,
+      contexts: [context],
+    });
+    const existing = Array.isArray(this._host._recordingsLoadingSlots)
+      ? this._host._recordingsLoadingSlots
+      : [];
+    const known = new Set(
+      existing.map(
+        (slot) =>
+          `${slot._fvc_camera_entity || ""}|${Math.floor(Number(slot.start_time) || 0)}`,
+      ),
+    );
+    this._host._recordingsLoadingSlots = existing.concat(
+      additions.filter(
+        (slot) =>
+          !known.has(
+            `${slot._fvc_camera_entity || ""}|${Math.floor(Number(slot.start_time) || 0)}`,
+          ),
+      ),
+    );
+    this._host._renderList?.();
+  }
+
+  _settleRecordingLoadingSlot(chunk, entity) {
+    this._host._recordingsLoadingSlots = settleRecordingLoadingSlot(
+      this._host._recordingsLoadingSlots,
+      { chunk, entity },
+    );
+  }
+
+  _clearRecordingLoadingSlots(entity = "") {
+    const target = String(entity || "");
+    const current = (
+      Array.isArray(this._host._recordingsLoadingSlots)
+        ? this._host._recordingsLoadingSlots
+        : []
+    );
+    this._host._recordingsLoadingSlots = current.filter(
+      (slot) => String(slot?._fvc_camera_entity || "") !== target,
+    );
+    if (this._host._recordingsLoadingSlots.length !== current.length) {
+      this._host._renderList?.();
     }
   }
 

@@ -36,7 +36,7 @@ export function resolveOffsetRecordingsDayBounds({
 export function buildRecordingsDayFetchChunks({
   bounds = null,
   before = null,
-  chunkSeconds = 6 * 60 * 60,
+  chunkSeconds = 60 * 60,
   newestChunkSeconds = null,
 } = {}) {
   const dayStart = Math.floor(Number(bounds?.start));
@@ -81,4 +81,35 @@ export function buildRecordingsDayFetchChunks({
     });
   }
   return chunks.reverse();
+}
+
+export function buildRecordingLoadingSlots({
+  bounds = null,
+  before = null,
+  contexts = [],
+} = {}) {
+  const chunks = buildRecordingsDayFetchChunks({ bounds, before });
+  return chunks.flatMap((chunk) =>
+    contexts.map((context) => ({
+      start_time: chunk.start,
+      end_time: chunk.end,
+      _fvc_camera_entity: String(context?.entity || ""),
+      _fvc_group_member: String(context?.member || ""),
+      _fvc_loading: true,
+    })),
+  );
+}
+
+export function settleRecordingLoadingSlot(
+  slots = [],
+  { chunk = null, entity = "" } = {},
+) {
+  if (!chunk) return Array.isArray(slots) ? slots : [];
+  const targetEntity = String(entity || "");
+  const targetStart = Math.floor(Number(chunk.start));
+  return (Array.isArray(slots) ? slots : []).filter(
+    (slot) =>
+      String(slot?._fvc_camera_entity || "") !== targetEntity ||
+      Math.floor(Number(slot?.start_time)) !== targetStart,
+  );
 }

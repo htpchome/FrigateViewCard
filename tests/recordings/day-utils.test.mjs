@@ -2,23 +2,87 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  buildRecordingLoadingSlots,
   buildRecordingsDayFetchChunks,
   resolveOffsetRecordingsDayBounds,
   resolveRecordingsDayBounds,
+  settleRecordingLoadingSlot,
 } from "../../src/features/recordings/utils/day.js";
 
-test("buildRecordingsDayFetchChunks returns newest six-hour slices first", () => {
+test("buildRecordingsDayFetchChunks returns newest hourly slices first", () => {
   assert.deepEqual(
     buildRecordingsDayFetchChunks({
-      bounds: { start: 0, end: 86_400 },
-      before: 73_800,
+      bounds: { start: 0, end: 14_400 },
+      before: 12_600,
     }),
     [
-      { start: 64_800, end: 73_800 },
-      { start: 43_200, end: 64_800 },
-      { start: 21_600, end: 43_200 },
-      { start: 0, end: 21_600 },
+      { start: 10_800, end: 12_600 },
+      { start: 7_200, end: 10_800 },
+      { start: 3_600, end: 7_200 },
+      { start: 0, end: 3_600 },
     ],
+  );
+});
+
+test("recording loading slots create 24 rows per physical camera", () => {
+  const slots = buildRecordingLoadingSlots({
+    bounds: { start: 0, end: 86_400 },
+    before: 86_400,
+    contexts: [
+      { entity: "camera.main", member: "A" },
+      { entity: "camera.package", member: "B" },
+    ],
+  });
+
+  assert.equal(slots.length, 48);
+  assert.deepEqual(slots.slice(0, 2), [
+    {
+      start_time: 82_800,
+      end_time: 86_400,
+      _fvc_camera_entity: "camera.main",
+      _fvc_group_member: "A",
+      _fvc_loading: true,
+    },
+    {
+      start_time: 82_800,
+      end_time: 86_400,
+      _fvc_camera_entity: "camera.package",
+      _fvc_group_member: "B",
+      _fvc_loading: true,
+    },
+  ]);
+});
+
+test("settleRecordingLoadingSlot removes only the resolved camera hour", () => {
+  const slots = buildRecordingLoadingSlots({
+    bounds: { start: 0, end: 7_200 },
+    before: 7_200,
+    contexts: [
+      { entity: "camera.main", member: "A" },
+      { entity: "camera.package", member: "B" },
+    ],
+  });
+
+  const remaining = settleRecordingLoadingSlot(slots, {
+    chunk: { start: 3_600, end: 7_200 },
+    entity: "camera.main",
+  });
+  assert.equal(remaining.length, 3);
+  assert.equal(
+    remaining.some(
+      (slot) =>
+        slot.start_time === 3_600 &&
+        slot._fvc_camera_entity === "camera.main",
+    ),
+    false,
+  );
+  assert.equal(
+    remaining.some(
+      (slot) =>
+        slot.start_time === 3_600 &&
+        slot._fvc_camera_entity === "camera.package",
+    ),
+    true,
   );
 });
 
@@ -27,6 +91,7 @@ test("buildRecordingsDayFetchChunks can request a smaller newest slice first", (
     buildRecordingsDayFetchChunks({
       bounds: { start: 0, end: 86_400 },
       before: 73_800,
+      chunkSeconds: 21_600,
       newestChunkSeconds: 3_600,
     }),
     [

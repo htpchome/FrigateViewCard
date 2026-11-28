@@ -152,6 +152,29 @@ test("Card View recordings use the established one-hour segments", () => {
   );
 });
 
+test("Card View recordings retain unresolved hourly skeleton rows", () => {
+  const rows = resolveCardViewRecordingRows({
+    recordings: [{
+      start_time: 7_300,
+      end_time: 7_500,
+      _fvc_camera_entity: "camera.front",
+      _fvc_group_member: "A",
+    }],
+    loadingSlots: [{
+      start_time: 3_600,
+      end_time: 7_200,
+      _fvc_camera_entity: "camera.front",
+      _fvc_group_member: "A",
+      _fvc_loading: true,
+    }],
+    nowSec: 10_000,
+  });
+
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].start_time, 7_200);
+  assert.equal(rows[1]._fvc_loading, true);
+});
+
 test("Card View navigation resolves absolute full-page scroll targets", () => {
   assert.equal(
     resolveCardViewPageScrollTarget({

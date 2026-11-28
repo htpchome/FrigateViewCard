@@ -7,11 +7,48 @@ import {
   resolveClosestRecordingAvailableTime,
   resolveRecordingAvailableRanges,
   resolveRecordingMediaTime,
+  resolveRecordingHourlyRows,
   resolveRecordingSegmentTimelineRange,
   resolveRecordingTimelineTime,
   resolveRecordingUnavailableRanges,
   splitRecordingsHourly,
 } from "../../src/features/recordings/utils/segment.js";
+
+test("resolveRecordingHourlyRows replaces resolved skeleton hours and preserves pending ones", () => {
+  const rows = resolveRecordingHourlyRows({
+    recordings: [
+      {
+        start_time: 7_300,
+        end_time: 7_500,
+        _fvc_camera_entity: "camera.main",
+        _fvc_group_member: "A",
+      },
+    ],
+    loadingSlots: [
+      {
+        start_time: 7_200,
+        end_time: 10_800,
+        _fvc_camera_entity: "camera.main",
+        _fvc_group_member: "A",
+        _fvc_loading: true,
+      },
+      {
+        start_time: 3_600,
+        end_time: 7_200,
+        _fvc_camera_entity: "camera.main",
+        _fvc_group_member: "A",
+        _fvc_loading: true,
+      },
+    ],
+    nowSec: 10_000,
+  });
+
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0]._fvc_loading, undefined);
+  assert.equal(rows[0].start_time, 7_200);
+  assert.equal(rows[1]._fvc_loading, true);
+  assert.equal(rows[1].start_time, 3_600);
+});
 
 test("mergeRecordingSegments merges segments separated by at most one minute", () => {
   const merged = mergeRecordingSegments([

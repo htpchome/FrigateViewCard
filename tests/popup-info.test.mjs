@@ -195,6 +195,17 @@ test("only the Card View drawer popup rounds the media viewer bottom corners", (
   );
 });
 
+test("popup media loading state shows a theme-aware spinner", () => {
+  assert.match(
+    STYLES,
+    /\.viewer\.popup-media-loading::before\{[^}]*border-top-color:var\(--c-primary\);[^}]*animation:spin \.8s linear infinite;/,
+  );
+  assert.match(
+    STYLES,
+    /\.viewer\.popup-media-loading::after\{[^}]*content:"Loading…";[^}]*color:var\(--fvc-media-overlay-text\);/,
+  );
+});
+
 test("mobile popup controls sit flush below video and stay touch safe", () => {
   const mobileRule = STYLES.match(
     /\.popup-media-controls\.mobile-tablet-layout \{([^}]*)\}/,

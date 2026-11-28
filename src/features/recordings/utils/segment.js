@@ -294,6 +294,28 @@ export function splitRecordingsHourly(
     .sort((a, b) => a.start_time - b.start_time);
 }
 
+const recordingHourRowKey = (recording) =>
+  `${String(recording?._fvc_camera_entity || "")}|${Math.floor(Number(recording?.start_time) || 0)}`;
+
+export function resolveRecordingHourlyRows({
+  recordings = [],
+  loadingSlots = [],
+  nowSec = Date.now() / 1000,
+} = {}) {
+  const resolved = splitRecordingsHourly(recordings, nowSec);
+  const resolvedKeys = new Set(resolved.map(recordingHourRowKey));
+  const pending = (Array.isArray(loadingSlots) ? loadingSlots : []).filter(
+    (slot) => !resolvedKeys.has(recordingHourRowKey(slot)),
+  );
+  return [...resolved, ...pending].sort(
+    (left, right) =>
+      Number(right?.start_time || 0) - Number(left?.start_time || 0) ||
+      String(left?._fvc_group_member || "").localeCompare(
+        String(right?._fvc_group_member || ""),
+      ),
+  );
+}
+
 function splitRecordingGroupHourly(merged, nowSec) {
   const metadata = merged[0] || {};
 

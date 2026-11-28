@@ -17,8 +17,12 @@ import {
 } from "../browse/filter-state.js";
 import { canCameraUsePtz } from "../ptz/index.js";
 import { POPUP_PRESENTATION_CARD_VIEW_DRAWER } from "../popup/media.js";
-import { resolveRecordingsDayBounds } from "../recordings/utils/day.js";
-import { splitRecordingsHourly } from "../recordings/utils/segment.js";
+import {
+  buildRecordingLoadingSlots,
+  resolveRecordingsDayBounds,
+  settleRecordingLoadingSlot,
+} from "../recordings/utils/day.js";
+import { resolveRecordingHourlyRows } from "../recordings/utils/segment.js";
 import { activateStandardPageRouteLifecycle } from "../navigation/route-lifecycle.js";
 import { buildCameraPickerMarkup } from "../navigation/camera-picker.tmpl.js";
 import { cameraMemberEntities } from "../camera-groups/model.js";
@@ -78,11 +82,10 @@ export const chunkCardViewItems = (items = [], pageSize = 1) => {
 
 export const resolveCardViewRecordingRows = ({
   recordings = [],
+  loadingSlots = [],
   nowSec = Date.now() / 1000,
 } = {}) =>
-  splitRecordingsHourly(recordings, nowSec).sort(
-    (a, b) => Number(b?.start_time || 0) - Number(a?.start_time || 0),
-  );
+  resolveRecordingHourlyRows({ recordings, loadingSlots, nowSec });
 
 export const resolveCardViewPageScrollTarget = ({
   scrollLeft = 0,
@@ -124,6 +127,7 @@ export class CardViewPageController {
     this._alertTakeoverEnabled = null;
     this._alerts = [];
     this._recordings = [];
+    this._recordingLoadingSlots = [];
     this._alertsLoading = false;
     this._recordingsLoading = false;
     this._favoritesLoading = false;
@@ -1393,6 +1397,17 @@ export class CardViewPageController {
   }
 
   _recordingTileMarkup(recording) {
+    if (recording?._fvc_loading) {
+      const member = String(recording?._fvc_group_member || "");
+      return `<div class="list-item card-view-recording-tile recording-row-loading shadow-small" aria-hidden="true">
+        <div class="ric recording-skeleton-block">${member ? `<span class="recording-group-member">${member}</span>` : ""}</div>
+        <div class="rinf">
+          <div class="recording-skeleton-line recording-skeleton-line-title"></div>
+          <div class="recording-skeleton-line recording-skeleton-line-subtitle"></div>
+        </div>
+        <div class="recording-skeleton-action"></div>
+      </div>`;
+    }
     const start = Math.floor(Number(recording?.start_time) || 0);
     const end = Math.floor(
       Number(recording?.end_time) || Date.now() / 1000,
@@ -1428,7 +1443,11 @@ export class CardViewPageController {
     const rowEnd = this._selectedDayTs
       ? Math.min(now, this._selectedDayBounds().end)
       : now;
-    return resolveCardViewRecordingRows({ recordings, nowSec: rowEnd });
+    return resolveCardViewRecordingRows({
+      recordings,
+      loadingSlots: this._recordingLoadingSlots,
+      nowSec: rowEnd,
+    });
   }
 
   async loadAlerts({ force = false } = {}) {
@@ -1518,6 +1537,7 @@ export class CardViewPageController {
     });
     const entities = cameraMemberEntities(this._host._activeCam);
     if (!entities.length) {
+      this._recordingLoadingSlots = [];
       this._recordingsLoading = false;
       this._renderRecordingConsumers();
       return;
@@ -1539,6 +1559,7 @@ export class CardViewPageController {
       .filter(Boolean);
     if (!contexts.length) {
       this._recordings = [];
+      this._recordingLoadingSlots = [];
       this._recordingsLoading = false;
       this._renderRecordingConsumers();
       return;
@@ -1556,10 +1577,14 @@ export class CardViewPageController {
     this._recordingContextKey = contextKey;
     if (!preserveCurrentItems) {
       this._recordings = [];
+      this._recordingLoadingSlots = buildRecordingLoadingSlots({
+        bounds,
+        before: Math.min(now, bounds.end),
+        contexts,
+      });
       this._renderRecordingConsumers();
     }
     const useProgressivePaint = this._recordings.length === 0;
-    let progressivePainted = false;
     const recordingsByEntity = new Map();
     const syncProgress = () => {
       this._recordings = this._sortRecordings(
@@ -1567,11 +1592,8 @@ export class CardViewPageController {
       );
       if (
         useProgressivePaint &&
-        !progressivePainted &&
-        this._recordings.length > 0 &&
         (this._mode === "recordings" || this._mediaDrawerRecordingsActive())
       ) {
-        progressivePainted = true;
         this._renderRecordingConsumers();
       }
     };
@@ -1585,7 +1607,7 @@ export class CardViewPageController {
               context.cam,
               {
                 before: Math.min(now, bounds.end),
-                onProgress: (items) => {
+                onProgress: (items, state = {}) => {
                   if (
                     token !== this._recordingLoadToken ||
                     !this.isActive()
@@ -1595,6 +1617,10 @@ export class CardViewPageController {
                   recordingsByEntity.set(
                     context.entity,
                     this._tagGroupRecordings(items, context),
+                  );
+                  this._recordingLoadingSlots = settleRecordingLoadingSlot(
+                    this._recordingLoadingSlots,
+                    { chunk: state.chunk, entity: context.entity },
                   );
                   syncProgress();
                 },
@@ -1609,10 +1635,12 @@ export class CardViewPageController {
           result.status === "fulfilled" ? result.value : [],
         ),
       );
+      this._recordingLoadingSlots = [];
       this._recordingsLoading = false;
     } catch (_) {
       if (token !== this._recordingLoadToken) return;
       this._recordings = [];
+      this._recordingLoadingSlots = [];
       this._recordingsLoading = false;
     }
     this._renderRecordingConsumers();
