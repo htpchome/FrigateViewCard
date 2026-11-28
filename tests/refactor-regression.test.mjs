@@ -3243,10 +3243,6 @@ test("popup media loading delegates through the popup media loader controller", 
     true,
   );
   assert.equal(
-    sharedUrlSource.includes("export const buildPopupMediaUrl"),
-    true,
-  );
-  assert.equal(
     popupMediaLoaderControllerSource.includes(
       "showRecording(start, end, opts = {})",
     ),

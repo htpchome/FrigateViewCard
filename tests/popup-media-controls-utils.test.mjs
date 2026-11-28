@@ -8,7 +8,6 @@ import {
   resolvePopupMediaSeekTarget,
   resolvePopupMediaVolumeTarget,
 } from "../src/shared/media/controls.js";
-import { buildPopupMediaUrl } from "../src/shared/media/url-utils.js";
 import {
   buildPopupClipRenderPlan,
   buildPopupEventRecordingRenderPlan,
@@ -22,30 +21,6 @@ import {
   resolvePopupRecordingSeekListenerPlan,
   resolvePopupRecordingLoadOutcomePlan,
 } from "../src/features/popup/media.js";
-
-test("buildPopupMediaUrl appends cache key without disturbing existing query strings", () => {
-  assert.equal(
-    buildPopupMediaUrl({
-      baseUrl: "/api/frigate/a/notifications/id/clip.mp4",
-      cacheKey: "abc",
-    }),
-    "/api/frigate/a/notifications/id/clip.mp4?fvc=abc",
-  );
-  assert.equal(
-    buildPopupMediaUrl({
-      baseUrl: "/api/frigate/a/notifications/id/clip.mp4?download=true",
-      cacheKey: "abc:def",
-    }),
-    "/api/frigate/a/notifications/id/clip.mp4?download=true&fvc=abc%3Adef",
-  );
-  assert.equal(
-    buildPopupMediaUrl({
-      baseUrl: "/api/frigate/a/notifications/id/clip.mp4",
-      cacheKey: "",
-    }),
-    "/api/frigate/a/notifications/id/clip.mp4",
-  );
-});
 
 test("resolvePopupMediaControlsInitPlan separates native and custom popup control setup", () => {
   assert.deepEqual(

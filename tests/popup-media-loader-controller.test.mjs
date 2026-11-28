@@ -192,13 +192,15 @@ for (const method of ["showClip", "showClipById"]) {
   });
 }
 
-test("Chromium keeps MP4 when native HLS is available", async () => {
+test("Chromium keeps MP4 without probing native HLS", async () => {
   const event = { id: "chromium-event", has_clip: true };
   const host = {
     _findEventById: () => event,
     _media: (id, file) => `/media/${id}/${file}`,
     _isSafari: () => false,
-    _supportsNativeHlsPlayback: () => true,
+    _supportsNativeHlsPlayback: () => {
+      throw new Error("Native HLS must not be probed for an MP4 clip");
+    },
   };
   const controller = new PopupMediaLoaderController(host, {
     isIOS: false,
@@ -477,7 +479,7 @@ test("popup event URLs use the event camera media context", () => {
   assert.deepEqual(calls, [
     { id: "event-2", file: "clip.mp4", camera: "back_yard" },
   ]);
-  assert.match(source, /^\/media\/back_yard\/event-2\/clip\.mp4\?fvc=/);
+  assert.equal(source, "/media/back_yard/event-2/clip.mp4");
 });
 
 test("showRecording signs candidates and initializes popup recording playback on success", async () => {

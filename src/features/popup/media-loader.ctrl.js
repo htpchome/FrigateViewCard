@@ -3,10 +3,7 @@ import {
   createVideoElement,
   mountNodeIntoSlot,
 } from "../../shared/media/video-factory.js";
-import {
-  buildPopupMediaUrl,
-  isM3u8Url,
-} from "../../shared/media/url-utils.js";
+import { isM3u8Url } from "../../shared/media/url-utils.js";
 import { resolveDisplayedFrameDimensions } from "../../shared/media/frame-geometry.js";
 import { RECORDING_HLS_JS_ASSET_NAME } from "../../release-artifacts.mjs";
 import { isIOS } from "../../helpers.js";
@@ -417,12 +414,10 @@ export class PopupMediaLoaderController {
   }
 
   buildPopupClipSrc(id, file, camera = "") {
-    return buildPopupMediaUrl({
-      baseUrl:
-        this._host._mediaForCamera?.(id, file, camera) ||
-        this._host._media(id, file),
-      cacheKey: `${id}:${Date.now()}`,
-    });
+    return (
+      this._host._mediaForCamera?.(id, file, camera) ||
+      this._host._media(id, file)
+    );
   }
 
   buildPopupSnapshotSrc(event) {
@@ -478,7 +473,8 @@ export class PopupMediaLoaderController {
       infoEvent: event,
       isIos: this._deps.isIOS,
       isSafari: this._deps.isSafari(),
-      supportsNativeHls: this._deps.supportsNativeHls(),
+      supportsNativeHls:
+        this._deps.isSafari() && this._deps.supportsNativeHls(),
       includeLookupInfo,
     });
     const src = this.buildPopupClipSrc(

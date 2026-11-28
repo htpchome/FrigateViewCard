@@ -20,13 +20,3 @@ export const setCachedValue = ({ cacheMap, cacheKey, url, ttlMs, nowMs }) => {
     exp: nowMs + ttlMs,
   });
 };
-
-export const buildPopupMediaUrl = ({ baseUrl = "", cacheKey }) => {
-  const normalizedBaseUrl = String(baseUrl || "");
-  if (!normalizedBaseUrl) return "";
-  if (cacheKey === null || cacheKey === undefined || cacheKey === "") {
-    return normalizedBaseUrl;
-  }
-  const separator = normalizedBaseUrl.includes("?") ? "&" : "?";
-  return `${normalizedBaseUrl}${separator}fvc=${encodeURIComponent(String(cacheKey))}`;
-};
