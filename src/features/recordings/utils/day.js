@@ -83,21 +83,6 @@ export function buildRecordingsDayFetchChunks({
   return chunks.reverse();
 }
 
-export function buildProgressiveRecordingsDayFetchChunks(options = {}) {
-  const hourlyChunks = buildRecordingsDayFetchChunks(options);
-  if (hourlyChunks.length <= 1) return hourlyChunks;
-
-  const newest = hourlyChunks[0];
-  const oldest = hourlyChunks.at(-1);
-  return [
-    newest,
-    {
-      start: oldest.start,
-      end: newest.start,
-    },
-  ].filter((chunk) => chunk.end > chunk.start);
-}
-
 export function buildRecordingLoadingSlots({
   bounds = null,
   before = null,

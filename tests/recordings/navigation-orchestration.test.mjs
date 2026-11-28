@@ -457,10 +457,10 @@ test("fetchRecordingsInBoundsProgressively paints newest slices before completin
       if (after === 300) {
         return [{ id: "newest", start_time: 350, end_time: 390 }];
       }
-      return [
-        { id: "middle", start_time: 250, end_time: 290 },
-        { id: "oldest", start_time: 150, end_time: 190 },
-      ];
+      if (after === 200) {
+        return [{ id: "middle", start_time: 250, end_time: 290 }];
+      }
+      return [{ id: "oldest", start_time: 150, end_time: 190 }];
     },
   };
   const controller = new RecordingsBrowseNavController(host);
@@ -484,10 +484,12 @@ test("fetchRecordingsInBoundsProgressively paints newest slices before completin
 
   assert.deepEqual(requests, [
     [300, 400],
-    [100, 300],
+    [200, 300],
+    [100, 200],
   ]);
   assert.deepEqual(paints, [
     { ids: ["newest"], complete: false },
+    { ids: ["middle", "newest"], complete: false },
     { ids: ["oldest", "middle", "newest"], complete: true },
   ]);
   assert.deepEqual(

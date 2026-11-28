@@ -2,26 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  buildProgressiveRecordingsDayFetchChunks,
   buildRecordingLoadingSlots,
   buildRecordingsDayFetchChunks,
   resolveOffsetRecordingsDayBounds,
   resolveRecordingsDayBounds,
   settleRecordingLoadingSlot,
 } from "../../src/features/recordings/utils/day.js";
-
-test("buildProgressiveRecordingsDayFetchChunks uses one newest slice and one day remainder", () => {
-  assert.deepEqual(
-    buildProgressiveRecordingsDayFetchChunks({
-      bounds: { start: 0, end: 86_400 },
-      before: 73_800,
-    }),
-    [
-      { start: 72_000, end: 73_800 },
-      { start: 0, end: 72_000 },
-    ],
-  );
-});
 
 test("buildRecordingsDayFetchChunks returns newest hourly slices first", () => {
   assert.deepEqual(

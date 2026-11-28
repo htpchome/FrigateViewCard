@@ -2,7 +2,7 @@ import { CARD_NAME } from "./product-identity.mjs";
 
 export * from "./product-identity.mjs";
 
-export const VERSION = "1.1.12-dev.37";
+export const VERSION = "1.1.12-dev.38";
 
 export const RECOMMENDED_HOME_ASSISTANT_VERSION = "2026.9.0";
 export const HOME_ASSISTANT_STUN_SERVER =

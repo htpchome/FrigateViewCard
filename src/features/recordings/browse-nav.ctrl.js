@@ -13,7 +13,7 @@ import {
   resolveRecordingsBrowseNavState,
 } from "./utils/browse-nav.js";
 import {
-  buildProgressiveRecordingsDayFetchChunks,
+  buildRecordingsDayFetchChunks,
   resolveOffsetRecordingsDayBounds,
   resolveRecordingsDayBounds,
 } from "./utils/day.js";
@@ -245,7 +245,7 @@ export class RecordingsBrowseNavController {
       }
     }
 
-    const chunks = buildProgressiveRecordingsDayFetchChunks({
+    const chunks = buildRecordingsDayFetchChunks({
       bounds,
       before,
       chunkSeconds,
@@ -270,27 +270,21 @@ export class RecordingsBrowseNavController {
     const request = (async () => {
       let accumulated = [];
       let completedChunks = 0;
-      const pendingChunks = chunks.map((chunk) =>
-        Promise.resolve(
-          this._host._ws({
+      for (const [index, chunk] of chunks.entries()) {
+        let response;
+        try {
+          response = await this._host._ws({
             type: "frigate/recordings/get",
             instance_id: clientId,
             camera: cam,
             after: Math.max(0, chunk.start),
             before: chunk.end,
-          }),
-        ).then(
-          (response) => ({ response }),
-          (error) => ({ error }),
-        ),
-      );
-      for (const [index, chunk] of chunks.entries()) {
-        const result = await pendingChunks[index];
-        if (result.error) {
-          if (!completedChunks) throw result.error;
+          });
+        } catch (error) {
+          if (!completedChunks) throw error;
           continue;
         }
-        accumulated = mergeRecordingDayChunks(accumulated, result.response);
+        accumulated = mergeRecordingDayChunks(accumulated, response);
         completedChunks += 1;
         const complete =
           index === chunks.length - 1 && completedChunks === chunks.length;
