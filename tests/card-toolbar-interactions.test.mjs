@@ -148,6 +148,35 @@ test("recordings keeps the shared Filter control disabled across page layouts", 
   );
 });
 
+test("selecting Recordings prepares playback while its list hydrates", () => {
+  const calls = [];
+  const context = {
+    _tab: "alerts",
+    _lastNonControlsTab: "alerts",
+    _pageShellRegionElements: () => [],
+    _pageShellRegionElement: () => null,
+    _pageShellRegion: () => null,
+    _syncBrowseHeadModeClass: () => {},
+    _syncToolbarButtons: () => {},
+    _renderListLabel: () => {},
+    _renderList: () => {},
+    _loadTabData: (tab) => {
+      calls.push(`load:${tab}`);
+    },
+    _shouldPreserveScrollOnTabSwitch: () => true,
+    _popupMediaLoaderController: {
+      prepareRecordingPlayback: () => {
+        calls.push("prepare-playback");
+        return Promise.resolve();
+      },
+    },
+  };
+
+  FrigateViewCard.prototype._setTab.call(context, "recordings");
+
+  assert.deepEqual(calls, ["prepare-playback", "load:recordings"]);
+});
+
 test("Single View alert takeover toolbar button reaches its controller", () => {
   const calls = [];
   const button = { disabled: false };

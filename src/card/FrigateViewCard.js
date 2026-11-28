@@ -4021,6 +4021,11 @@ export class FrigateViewCard extends HTMLElement {
     this._syncBrowseHeadModeClass();
     this._syncToolbarButtons();
     this._renderListLabel();
+    if (tab === "recordings") {
+      const preparation =
+        this._popupMediaLoaderController?.prepareRecordingPlayback?.();
+      preparation?.catch?.(() => {});
+    }
     void this._loadTabData(tab);
     this._renderList();
     if (!this._shouldPreserveScrollOnTabSwitch(prevTab, tab)) {

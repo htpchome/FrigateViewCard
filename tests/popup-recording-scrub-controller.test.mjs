@@ -863,3 +863,39 @@ test("recording seek fallback preserves the physical camera context", async () =
     ],
   ]);
 });
+
+test("recording seek keeps an in-range target on the current media source", async () => {
+  const fallbackCalls = [];
+  let playCalls = 0;
+  const controller = new PopupRecordingScrubController({
+    query: () => null,
+    onFallbackRecording: async (...args) => fallbackCalls.push(args),
+  });
+  const state = {
+    clientId: "frigate",
+    cam: "front",
+    start: 100,
+    end: 200,
+    video: {
+      currentTime: 0,
+      seekable: {
+        length: 1,
+        start: () => 0,
+        end: () => 100,
+      },
+      play: async () => {
+        playCalls += 1;
+      },
+    },
+    seekNonce: 0,
+    resumeAfterScrub: true,
+    isFallbackLoading: false,
+  };
+  controller._state = state;
+  controller._attemptSeek = async () => false;
+
+  await controller._commitSeek(state, 20, 120);
+
+  assert.deepEqual(fallbackCalls, []);
+  assert.equal(playCalls, 1);
+});

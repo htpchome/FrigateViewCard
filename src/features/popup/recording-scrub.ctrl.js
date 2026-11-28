@@ -4,6 +4,7 @@ import { setLocalizedText } from "../localization/localized-dom.js";
 import {
   buildRecordingScrubDecorations,
   formatRecordingScrubTime,
+  isRecordingSeekTargetInRange,
   isRecordingSeekVerified,
   recordingAvailableDuration,
   RecordingScrubController,
@@ -1403,6 +1404,10 @@ export class PopupRecordingScrubController {
       end: state.end,
       resumeAfterScrub: state.resumeAfterScrub,
       isFallbackLoading: state.isFallbackLoading,
+      targetInSeekableRange: isRecordingSeekTargetInRange({
+        targetSec: relTarget,
+        seekable: video.seekable,
+      }),
     });
 
     if (outcome.shouldFallback) {

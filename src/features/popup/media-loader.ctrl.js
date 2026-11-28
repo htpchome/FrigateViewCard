@@ -736,6 +736,7 @@ export class PopupMediaLoaderController {
                 ? { startPosition: Number(startPosition) }
                 : {}),
               backBufferLength: 60,
+              progressive: true,
               fragLoadingTimeOut: 30_000,
               manifestLoadingTimeOut: 30_000,
               levelLoadingTimeOut: 30_000,
@@ -1121,6 +1122,10 @@ export class PopupMediaLoaderController {
 
   _isPlaybackTokenCurrent(token) {
     return Number(this._host?._playSeq) === Number(token);
+  }
+
+  prepareRecordingPlayback() {
+    return this._getHlsJsCtor();
   }
 
   async _getHlsJsCtor() {

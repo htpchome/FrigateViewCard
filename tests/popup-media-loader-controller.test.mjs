@@ -1248,6 +1248,7 @@ test("HLS.js recording playback is preferred when native HLS is available", asyn
   assert.deepEqual(hlsOptions, {
     startPosition: 4.5,
     backBufferLength: 60,
+    progressive: true,
     fragLoadingTimeOut: 30_000,
     manifestLoadingTimeOut: 30_000,
     levelLoadingTimeOut: 30_000,

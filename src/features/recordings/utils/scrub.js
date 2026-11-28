@@ -222,6 +222,7 @@ export function resolveRecordingSeekOutcome({
   end = 0,
   resumeAfterScrub = false,
   isFallbackLoading = false,
+  targetInSeekableRange = false,
   toleranceSec = 2.0,
 }) {
   if (isFirefox || isEdge) {
@@ -235,7 +236,8 @@ export function resolveRecordingSeekOutcome({
   }
 
   const diff = Math.abs((Number(currentTime) || 0) - (Number(relTarget) || 0));
-  const shouldFallback = !seekOk || diff > toleranceSec;
+  const shouldFallback =
+    (!seekOk || diff > toleranceSec) && !targetInSeekableRange;
 
   if (!shouldFallback) {
     return {

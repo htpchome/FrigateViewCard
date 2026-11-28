@@ -330,3 +330,25 @@ test("resolveRecordingSeekOutcome resumes playback when seek succeeds within tol
     },
   );
 });
+
+test("resolveRecordingSeekOutcome keeps a slow in-range seek on its current source", () => {
+  assert.deepEqual(
+    resolveRecordingSeekOutcome({
+      seekOk: false,
+      currentTime: 10,
+      relTarget: 20,
+      absTarget: 120,
+      start: 100,
+      end: 160,
+      resumeAfterScrub: true,
+      targetInSeekableRange: true,
+    }),
+    {
+      shouldResumePlayback: true,
+      shouldFallback: false,
+      blockedByFallbackLoading: false,
+      fallbackStart: null,
+      fallbackEnd: null,
+    },
+  );
+});
