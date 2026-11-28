@@ -1246,10 +1246,13 @@ test("HLS.js recording playback is preferred when native HLS is available", asyn
   assert.equal(hlsJsLoads, 1);
   assert.equal(video.currentTime, 4.5);
   assert.deepEqual(hlsOptions, {
-    enableWorker: true,
     startPosition: 4.5,
-    maxBufferLength: 10,
-    maxBufferSize: 20 * 1000 * 1000,
+    backBufferLength: 60,
+    fragLoadingTimeOut: 30_000,
+    manifestLoadingTimeOut: 30_000,
+    levelLoadingTimeOut: 30_000,
+    lowLatencyMode: false,
+    preferManagedMediaSource: true,
   });
 });
 

@@ -732,12 +732,15 @@ export class PopupMediaLoaderController {
 
           if (usesHlsJs) {
             const hls = new HlsCtor({
-              enableWorker: true,
               ...(Number(startPosition) > 0
                 ? { startPosition: Number(startPosition) }
                 : {}),
-              maxBufferLength: 10,
-              maxBufferSize: 20 * 1000 * 1000,
+              backBufferLength: 60,
+              fragLoadingTimeOut: 30_000,
+              manifestLoadingTimeOut: 30_000,
+              levelLoadingTimeOut: 30_000,
+              lowLatencyMode: false,
+              preferManagedMediaSource: true,
             });
             this._recordingHls = hls;
             hls.on(HlsCtor.Events.ERROR, (_evt, data) => {
