@@ -152,7 +152,7 @@ export const WIDE_VIEW_TIMELINE_STYLES = `
     scrollbar-color:color-mix(in srgb,var(--c-text2) 62%,transparent) transparent;
     cursor:grab;
     touch-action:pan-y;
-    background:var(--c-bg-main);
+    background:transparent;
   }
   .card .wide-timeline-viewport::-webkit-scrollbar {width:10px;}
   .card .wide-timeline-viewport::-webkit-scrollbar-track {background:transparent;}

@@ -1073,9 +1073,10 @@ test("Android clients expose a close control on the active fullscreen media surf
     const liveExit = card.shadowRoot.querySelector(
       ".android-fullscreen-exit--live",
     );
-    const popupExit = card.shadowRoot.querySelector(
-      ".android-fullscreen-exit--popup",
-    );
+    const viewer = card.shadowRoot.querySelector("#viewer");
+    viewer.innerHTML = "<video></video>";
+    card._popupMediaControlsController.ensurePlaybackButtons("clip");
+    const popupExit = viewer.querySelector(".android-fullscreen-exit--popup");
     let fullscreenElement = liveStage;
     let exits = 0;
     card._cardFullscreenController._getDocument = () => ({
@@ -1091,6 +1092,9 @@ test("Android clients expose a close control on the active fullscreen media surf
       android: card._isAndroid(),
       liveHidden: liveExit.hidden,
       popupHidden: popupExit.hidden,
+      liveControlLayer: liveExit.closest("#live-playback-controls")?.id || "",
+      popupControlLayer:
+        popupExit.closest("#popup-playback-controls")?.id || "",
     };
     liveExit.click();
 
@@ -1111,6 +1115,8 @@ test("Android clients expose a close control on the active fullscreen media surf
       android: true,
       liveHidden: false,
       popupHidden: true,
+      liveControlLayer: "live-playback-controls",
+      popupControlLayer: "popup-playback-controls",
     },
     popupState: {
       liveHidden: true,
@@ -11398,14 +11404,20 @@ test.describe("touch input", () => {
                   position:fixed;left:0;right:0;${navbarEdge}:0;height:70px;
                   z-index:2;background:#fff;
                 }
+                .drawer {
+                  position:fixed;inset:0 auto 0 0;width:260px;
+                  z-index:999999;background:#fff;
+                }
               </style>
               <div id="view"></div>
               <div class="header"><div class="toolbar"></div></div>
+              <aside class="drawer"></aside>
             `;
             document.body.append(shell);
 
             const view = shellRoot.querySelector("#view");
             const header = shellRoot.querySelector(".header");
+            const drawer = shellRoot.querySelector(".drawer");
             const card = document.createElement("frigate-view-card");
             view.append(card);
             card.setConfig({
@@ -11449,6 +11461,8 @@ test.describe("touch input", () => {
               422,
               navbarPlacement === "bottom" ? 370 : 20,
             );
+            const drawerHit = shellRoot.elementFromPoint(20, 195);
+            const hostRect = card.getBoundingClientRect();
             states.push({
               ...presentation,
               overlayMode,
@@ -11459,6 +11473,11 @@ test.describe("touch input", () => {
               headerZIndex: getComputedStyle(header).zIndex,
               headerWinsViewportEdge:
                 hit === header || Boolean(hit?.closest?.(".header")),
+              topLayerActive: card.matches(":popover-open"),
+              hostLeft: Math.round(hostRect.left),
+              hostWidth: Math.round(hostRect.width),
+              drawerWinsViewportEdge:
+                drawerHit === drawer || Boolean(drawerHit?.closest?.(".drawer")),
             });
 
             card.remove();
@@ -11475,6 +11494,10 @@ test.describe("touch input", () => {
       expect(state.viewZIndex, JSON.stringify(state)).toBe("2");
       expect(state.headerZIndex, JSON.stringify(state)).toBe("1");
       expect(state.headerWinsViewportEdge, JSON.stringify(state)).toBe(false);
+      expect(state.topLayerActive, JSON.stringify(state)).toBe(true);
+      expect(state.hostLeft, JSON.stringify(state)).toBe(0);
+      expect(state.hostWidth, JSON.stringify(state)).toBe(844);
+      expect(state.drawerWinsViewportEdge, JSON.stringify(state)).toBe(false);
     }
   });
 

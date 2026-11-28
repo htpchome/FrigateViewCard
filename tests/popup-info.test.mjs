@@ -259,12 +259,9 @@ test("popup fullscreen keeps the custom media controls with the video", () => {
   );
   assert.match(
     STYLES,
-    /\.popup-body:fullscreen > :not\(#viewer\):not\(#popup-media-controls\):not\(\.android-fullscreen-exit--popup\)\{display:none !important;\}/,
+    /\.popup-body:fullscreen > :not\(#viewer\):not\(#popup-media-controls\)\{display:none !important;\}/,
   );
-  assert.match(
-    STYLES,
-    /\.popup-body:is\(:fullscreen,:-webkit-full-screen\) > \.android-fullscreen-exit--popup:not\(\[hidden\]\)\{[^}]*display:inline-flex !important;/,
-  );
+  assert.doesNotMatch(STYLES, /android-fullscreen-exit--popup:not\(\[hidden\]\)/);
   assert.doesNotMatch(
     STYLES,
     /\.popup-body:fullscreen[^{}]*,\s*\.popup-body:-webkit-full-screen/,

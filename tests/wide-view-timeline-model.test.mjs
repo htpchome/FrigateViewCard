@@ -423,7 +423,7 @@ test("timeline panel starts collapsed unless explicitly opened", () => {
   );
   assert.match(
     WIDE_VIEW_TIMELINE_STYLES,
-    /\.wide-timeline-viewport \{[\s\S]*?background:transparent;/,
+    /\.wide-timeline-viewport \{[^}]*background:transparent;/,
   );
   assert.match(
     open,

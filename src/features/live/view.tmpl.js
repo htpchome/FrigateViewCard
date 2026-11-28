@@ -35,7 +35,6 @@ export function buildLiveEngineWrapMarkup({ icons }) {
                   <div class="stream-loading" id="stream-loading" hidden>
                     <span class="dot"></span><span class="label" data-fvc-i18n="runtime.live.loading">Loading…</span>
                   </div>
-                  <button class="android-fullscreen-exit android-fullscreen-exit--live" type="button" data-android-fullscreen-exit title="Exit Fullscreen" aria-label="Exit Fullscreen" data-fvc-i18n-title="runtime.cardView.exitFullscreen" data-fvc-i18n-aria-label="runtime.cardView.exitFullscreen" hidden>${icons.close || ""}</button>
                   <button class="live-resize-grip" id="live-resize-grip" type="button" role="slider" aria-orientation="vertical" aria-label="Resize live view height" title="Drag to resize live view; double-click or double-tap to reset" data-no-swipe data-fvc-i18n-aria-label="runtime.live.resizeHeight" data-fvc-i18n-title="runtime.live.resizeHint" hidden>
                     ${icons.chevron}
                   </button>
@@ -96,6 +95,14 @@ export function buildLiveFullscreenControlMarkup({
 }) {
   const visualButtonClass = resolveLiveControlButtonClass(buttonClass);
   return `<button class="${visualButtonClass} live-fs-btn" id="live-fs-btn" data-fvc-region="live-fullscreen" title="Fullscreen live" aria-label="Fullscreen live" data-fvc-i18n-title="runtime.live.fullscreen" data-fvc-i18n-aria-label="runtime.live.fullscreen">${icons.expand}</button>`;
+}
+
+export function buildAndroidFullscreenExitControlMarkup({
+  icons,
+  buttonClass = "square-btn",
+}) {
+  const visualButtonClass = resolveLiveControlButtonClass(buttonClass);
+  return `<button class="${visualButtonClass} android-fullscreen-exit android-fullscreen-exit--live" type="button" data-android-fullscreen-exit title="Exit Fullscreen" aria-label="Exit Fullscreen" data-fvc-i18n-title="runtime.cardView.exitFullscreen" data-fvc-i18n-aria-label="runtime.cardView.exitFullscreen" hidden>${icons.close || ""}</button>`;
 }
 
 export function buildLivePictureInPictureControlMarkup({
@@ -162,6 +169,7 @@ export function buildLivePlaybackControlsMarkup(regions = {}) {
               ${regions.liveCameraPower || ""}
               ${regions.livePictureInPicture || ""}
               ${regions.liveTakeSnapshot || ""}
+              ${regions.androidFullscreenExit || ""}
               ${regions.liveFullscreen || ""}
               ${regions.liveMute || ""}
             </div>`;

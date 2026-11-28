@@ -120,6 +120,7 @@ import { createLiveLifecycleControllers } from "../features/live/lifecycle-compo
 import {
   buildLiveCameraRuntimeConfirmationMarkup,
   buildLiveEngineWrapMarkup,
+  buildAndroidFullscreenExitControlMarkup,
   buildLiveFullscreenControlMarkup,
   buildLivePictureInPictureControlMarkup,
   buildRotateOverlayDismissButtonMarkup,
@@ -2891,6 +2892,10 @@ export class FrigateViewCard extends HTMLElement {
       liveTakeSnapshot: buildLiveTakeSnapshotControlMarkup({
         icons: ICONS,
         buttonClass: shellProfile?.liveTakeSnapshotButtonClass,
+      }),
+      androidFullscreenExit: buildAndroidFullscreenExitControlMarkup({
+        icons: ICONS,
+        buttonClass: shellProfile?.liveFullscreenButtonClass,
       }),
       liveMute: this._liveAudioController.buildControlMarkup({
         buttonClass: shellProfile?.liveMuteButtonClass,

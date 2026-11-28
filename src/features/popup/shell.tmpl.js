@@ -6,7 +6,6 @@ export function buildPopupShellMarkup({ icons, version }) {
             <div class="popup-header"></div>
             <div class="popup-body">
               <div class="viewer" id="viewer" style="display:none"></div>
-              <button class="android-fullscreen-exit android-fullscreen-exit--popup" type="button" data-android-fullscreen-exit title="Exit Fullscreen" aria-label="Exit Fullscreen" data-fvc-i18n-title="runtime.cardView.exitFullscreen" data-fvc-i18n-aria-label="runtime.cardView.exitFullscreen" hidden>${icons.close}</button>
               <div class="popup-card-view-label" id="popup-card-view-label" aria-live="polite" hidden></div>
               <div class="popup-card-view-actions" id="popup-card-view-actions" aria-label="Media actions" data-fvc-i18n-aria-label="runtime.popup.mediaActions" hidden></div>
               <div class="popup-card-view-resize-host" id="popup-card-view-resize-host" hidden></div>

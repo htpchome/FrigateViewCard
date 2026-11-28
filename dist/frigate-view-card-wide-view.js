@@ -3,6 +3,7 @@ const _e=(e,{attribute:t="",cssText:i=""}={})=>{const o=e?.shadowRoot,r=String(t
               ${e.liveCameraPower||""}
               ${e.livePictureInPicture||""}
               ${e.liveTakeSnapshot||""}
+              ${e.androidFullscreenExit||""}
               ${e.liveFullscreen||""}
               ${e.liveMute||""}
             </div>`}function W(...e){return[...new Set(e.filter(Boolean).join(" ").split(/\s+/).filter(Boolean))].join(" ")}function ke(e){return{live:"",livePictureInPicture:"",liveFullscreen:"",liveTakeSnapshot:"",liveMute:"",information:"",cameraSwitcher:"",pageNavigation:"",pageToolsDivider:"",tabs:"",tools:"",browseHeader:"",browse:"",footer:"",wideFooterFvcBrandLogo:"",footerVersion:"",companionCameras:"",timeline:"",...e&&typeof e=="object"&&!Array.isArray(e)?e:{}}}function Fe({regions:e=null,layoutProfile:t={}}={}){const i=ke(e),o=W("layout",t.layoutClass),r=W("col-left",t.leftColumnClass),n=W("col-right",t.rightColumnClass),l=W("tabs-holder",t.tabsHolderClass),a=W("resize-handle",t.resizeHandleClass),c=String(i.footerVersion||"").trim(),s=`<div class="footer-version" ${c?`aria-label="${ee} version ${He(c)}"`:"hidden"}>${c?`v${ie(c)}`:""}</div>`,d=W("wide-footer","footer",i.wideFooterFvcBrandLogo?"":"footer--logo-hidden");return`<div class="${o}" id="layout">

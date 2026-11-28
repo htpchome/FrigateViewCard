@@ -535,6 +535,7 @@ test("popup media controls surface renders snapshot, PiP, and AirPlay buttons", 
       "runtime.popup.airplayVideo": "Diffuser la vidéo",
       "runtime.popup.pictureInPicture": "Image dans l’image",
       "runtime.popup.takeSnapshot": "Capturer une image",
+      "runtime.cardView.exitFullscreen": "Quitter le plein écran",
     }[key] || key),
     shouldUseCustomControls: () => false,
     isMobileTabletViewport: () => false,
@@ -546,6 +547,7 @@ test("popup media controls surface renders snapshot, PiP, and AirPlay buttons", 
       takeSnapshot: "snapshot-icon",
       pipPopOut: "pip-icon",
       airplayVideo: "airplay-icon",
+      close: "close-icon",
     },
     documentObj: { createElement },
   });
@@ -554,11 +556,22 @@ test("popup media controls surface renders snapshot, PiP, and AirPlay buttons", 
 
   assert.deepEqual(
     playbackControls.children.map((button) => button.id),
-    ["popup-airplay-btn", "popup-pip-btn", "popup-take-snapshot-btn"],
+    [
+      "popup-airplay-btn",
+      "popup-pip-btn",
+      "popup-take-snapshot-btn",
+      "popup-android-fullscreen-exit",
+    ],
   );
   assert.equal(playbackControls.children[0].innerHTML, "airplay-icon");
   assert.equal(playbackControls.children[1].innerHTML, "pip-icon");
   assert.equal(playbackControls.children[2].innerHTML, "snapshot-icon");
+  assert.equal(playbackControls.children[3].innerHTML, "close-icon");
+  assert.equal(playbackControls.children[3].hidden, true);
+  assert.equal(
+    playbackControls.children[3]["data-android-fullscreen-exit"],
+    "",
+  );
   assert.equal(playbackControls.children[1].title, "Image dans l’image");
   assert.equal(
     playbackControls.children[2]["data-fvc-i18n-aria-label"],
@@ -600,6 +613,7 @@ test("desktop custom controls keep AirPlay in the media bar instead of duplicati
       takeSnapshot: "snapshot-icon",
       pipPopOut: "pip-icon",
       airplayVideo: "airplay-icon",
+      close: "close-icon",
     },
     documentObj: { createElement },
   });
@@ -608,7 +622,11 @@ test("desktop custom controls keep AirPlay in the media bar instead of duplicati
 
   assert.deepEqual(
     playbackControls.children.map((button) => button.id),
-    ["popup-pip-btn", "popup-take-snapshot-btn"],
+    [
+      "popup-pip-btn",
+      "popup-take-snapshot-btn",
+      "popup-android-fullscreen-exit",
+    ],
   );
 });
 
@@ -661,6 +679,7 @@ test("popup media controls surface renders tablet video actions in shared order"
       pipPopOut: "pip-icon",
       expand: "fullscreen-icon",
       airplayVideo: "airplay-icon",
+      close: "close-icon",
     },
     documentObj: { createElement },
   });
@@ -673,6 +692,7 @@ test("popup media controls surface renders tablet video actions in shared order"
       "popup-mobile-fs-btn",
       "popup-mobile-airplay-btn",
       "popup-take-snapshot-btn",
+      "popup-android-fullscreen-exit",
     ],
   );
   assert.equal(

@@ -529,6 +529,13 @@ export class CardStyleContextController {
       return;
     }
 
+    // The top layer escapes both Bubble clipping and Home Assistant shell
+    // stacking contexts such as the Android landscape drawer.
+    if (this.showBubbleFullscreenPopover()) {
+      this.releaseBubbleFullscreenAncestorStyles();
+      return;
+    }
+
     const ancestors = [];
     let element = this.composedParentElement(this._host);
     for (let depth = 0; element && depth < 40; depth += 1) {
@@ -544,12 +551,6 @@ export class CardStyleContextController {
     );
     if (!inBubblePopup) {
       this.releaseBubbleFullscreenEscape();
-      return;
-    }
-
-    // The browser top layer escapes Bubble's clipping and stacking contexts.
-    if (this.showBubbleFullscreenPopover()) {
-      this.releaseBubbleFullscreenAncestorStyles();
       return;
     }
 
