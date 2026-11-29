@@ -206,6 +206,13 @@ test("popup media loading state shows a theme-aware spinner", () => {
   );
 });
 
+test("card videos suppress WebKit's oversized center playback overlay", () => {
+  assert.match(
+    STYLES,
+    /video::\-webkit-media-controls-overlay-play-button,[\s\S]*?video::\-webkit-media-controls-start-playback-button\{[^}]*display:none!important;/,
+  );
+});
+
 test("mobile popup controls sit flush below video and stay touch safe", () => {
   const mobileRule = STYLES.match(
     /\.popup-media-controls\.mobile-tablet-layout \{([^}]*)\}/,

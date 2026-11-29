@@ -514,6 +514,8 @@ export const STYLES_BEFORE_CARD_VIEW = `
   #stream-fallback::after{content:none;}
   #engine{position:absolute;inset:0;z-index:1;min-height:0;flex-shrink:0;}
   #engine video{width:100%;height:100%;display:block;object-fit:contain;background:var(--c-bg-deep);}
+  video::-webkit-media-controls-overlay-play-button,
+  video::-webkit-media-controls-start-playback-button{-webkit-appearance:none;display:none!important;}
   #engine ha-camera-stream,#engine ha-hls-player,#engine webrtc-camera{width:100%;height:100%;display:block;}
   #grid-engine{position:absolute;inset:0;z-index:6;min-height:0;background:var(--c-bg-deep);}
   #grid-engine[hidden]{display:none;}
