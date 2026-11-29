@@ -280,6 +280,8 @@
       "resizeHint": "Arrastra para cambiar el tamaño de los medios; haz doble clic o toca dos veces para restablecerlo",
       "loading": "Cargando…",
       "recordingUnavailable": "No se pudo cargar la grabación",
+      "eventClipFallbackTitle": "Mostrando el clip del evento",
+      "eventClipFallbackDetail": "La reproducción ampliada no estaba disponible.",
       "clipUnavailable": "Clip no disponible",
       "clipFallbackDetail": "Se muestra la captura del evento. Frigate informó de un clip para este evento, pero no se pudo cargar para reproducirlo.",
       "snapshotUnavailable": "Captura no disponible",

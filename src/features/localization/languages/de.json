@@ -280,6 +280,8 @@
       "resizeHint": "Zum Ändern der Mediengröße ziehen; mit Doppelklick oder Doppeltipp zurücksetzen",
       "loading": "Wird geladen…",
       "recordingUnavailable": "Aufzeichnung konnte nicht geladen werden",
+      "eventClipFallbackTitle": "Ereignisclip wird angezeigt",
+      "eventClipFallbackDetail": "Die erweiterte Wiedergabe war nicht verfügbar.",
       "clipUnavailable": "Clip nicht verfügbar",
       "clipFallbackDetail": "Der Ereignisschnappschuss wird angezeigt. Frigate meldete einen Clip für dieses Ereignis, aber er konnte nicht abgespielt werden.",
       "snapshotUnavailable": "Schnappschuss nicht verfügbar",

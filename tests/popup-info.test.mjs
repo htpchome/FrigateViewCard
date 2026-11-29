@@ -398,6 +398,20 @@ test("popup info model derives event details and download actions", () => {
   });
 });
 
+test("popup info model derives scores from nested Frigate event metadata", () => {
+  const model = buildPopupInfoModel({
+    event: {
+      id: "event-nested-score",
+      camera: "front_door",
+      label: "person",
+      data: { score: 0.934 },
+    },
+    options: { mediaType: "clip" },
+  });
+
+  assert.equal(model.score, "93%");
+});
+
 test("Card View drawer popup reuses contextual actions in a compact date overlay", () => {
   const event = {
     id: "event-1",
@@ -454,7 +468,7 @@ test("Card View recording popup does not offer an event favorite action", () => 
   assert.doesNotMatch(overlay.actionsHtml, /data-popup-favorite/);
 });
 
-test("popup custom tags use the same compact pill treatment as event rows", () => {
+test("popup badges use the same set and compact pill treatment as alert rows", () => {
   const event = {
     id: "event-bird",
     camera: "birdfeeder",
@@ -470,13 +484,35 @@ test("popup custom tags use the same compact pill treatment as event rows", () =
   const markup = buildPopupInfoMarkup({
     event,
     model,
+    options: {
+      review: {
+        camera: "birdfeeder",
+        severity: "alert",
+        data: {
+          objects: ["bird"],
+          sub_labels: ["northern cardinal"],
+        },
+      },
+    },
     resolveLabelColor: (value) =>
       value === "northern cardinal" ? "#f472b6" : "#eab308",
   });
 
   assert.match(
     markup.infoHtml,
+    /class="cam-badge list-bubble">birdfeeder<\/span>/,
+  );
+  assert.match(
+    markup.infoHtml,
+    /class="tb review-object-tag list-bubble"[^>]*>Bird<\/span>/,
+  );
+  assert.match(
+    markup.infoHtml,
     /class="subl list-bubble" style="--list-tag-color:#f472b6">Northern cardinal<\/span>/,
+  );
+  assert.match(
+    markup.infoHtml,
+    /class="review-severity-chip review-severity-chip--alert list-bubble"[^>]*>Alert<\/span>/,
   );
   assert.match(
     STYLES,

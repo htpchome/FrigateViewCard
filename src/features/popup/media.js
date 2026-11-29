@@ -86,6 +86,7 @@ export const buildPopupClipRenderPlan = ({
             ? { displayMediaType: opts.displayMediaType }
             : {}),
           ...(opts.compact === true ? { compact: true } : {}),
+          ...(opts.review ? { review: opts.review } : {}),
           ...popupPresentationOptions(opts),
         }
       : {
@@ -94,6 +95,7 @@ export const buildPopupClipRenderPlan = ({
             ? { displayMediaType: opts.displayMediaType }
             : {}),
           ...(opts.compact === true ? { compact: true } : {}),
+          ...(opts.review ? { review: opts.review } : {}),
           ...popupPresentationOptions(opts),
         },
   };

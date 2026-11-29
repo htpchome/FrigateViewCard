@@ -1,6 +1,7 @@
 import { buildBrowseThumbnailImageMarkup } from "../features/browse/thumbnail.tmpl.js";
 import { buildBrowseAiTitleButtonMarkup } from "../features/browse/ai-description.tmpl.js";
 import { resolveFrigateAiDescription } from "../integrations/frigate/ai-description.js";
+import { formatFrigateEventScore } from "../integrations/frigate/event-media.js";
 import { escapeHtml, escapeHtmlAttribute } from "../shared/html.js";
 
 const rowText = (t, key, fallback) =>
@@ -36,10 +37,7 @@ export function buildEventListItemModel(eventItem, deps) {
     t,
   } = deps || {};
 
-  const score =
-    eventItem?.top_score != null
-      ? `${Math.round(eventItem.top_score * 100)}%`
-      : "";
+  const score = formatFrigateEventScore(eventItem);
   const reviewSev =
     eventItem?.severity === "alert"
       ? "alert"

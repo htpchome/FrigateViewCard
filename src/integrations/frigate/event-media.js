@@ -2,6 +2,31 @@ import { EVENT_PRE_POST_ROLL_SECONDS } from "../../constants.js";
 
 export const FRIGATE_REVIEW_EVENT_MATCH_TOLERANCE_SECONDS = 5 * 60;
 
+const frigateEventScoreCandidates = (event = null) => [
+  event?.top_score,
+  event?.score,
+  event?.data?.top_score,
+  event?.data?.score,
+  event?.plus_data?.top_score,
+  event?.plus_data?.score,
+];
+
+export const resolveFrigateEventScore = (event = null) => {
+  for (const candidate of frigateEventScoreCandidates(event)) {
+    if (candidate == null || candidate === "") continue;
+    const score = Number(candidate);
+    if (!Number.isFinite(score)) continue;
+    const percentage = score <= 1 ? score * 100 : score;
+    return Math.max(0, Math.min(100, Math.round(percentage)));
+  }
+  return null;
+};
+
+export const formatFrigateEventScore = (event = null) => {
+  const score = resolveFrigateEventScore(event);
+  return score == null ? "" : `${score}%`;
+};
+
 export const frigateReviewDetectionIds = (review = null) => [
   ...new Set(
     (Array.isArray(review?.data?.detections)

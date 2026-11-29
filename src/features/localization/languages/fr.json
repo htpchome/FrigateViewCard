@@ -280,6 +280,8 @@
       "resizeHint": "Faites glisser pour redimensionner le média ; double-cliquez ou touchez deux fois pour réinitialiser",
       "loading": "Chargement…",
       "recordingUnavailable": "Impossible de charger l'enregistrement",
+      "eventClipFallbackTitle": "Affichage du clip de l’événement",
+      "eventClipFallbackDetail": "La lecture étendue n’était pas disponible.",
       "clipUnavailable": "Clip indisponible",
       "clipFallbackDetail": "L'instantané de l'événement est affiché. Frigate a signalé un clip pour cet événement, mais le clip n'a pas pu être chargé pour la lecture.",
       "snapshotUnavailable": "Instantané indisponible",

@@ -997,6 +997,12 @@ test("Safari pre-roll and post-roll keep Alert popup AirPlay-capable", async () 
 
 test("padded Alert playback falls back to the Frigate event clip", async () => {
   const viewer = { innerHTML: "", appended: null };
+  const review = {
+    id: "review-1",
+    camera: "front_door",
+    severity: "alert",
+    data: { detections: ["event-1"], objects: ["person"] },
+  };
   const createVideoElement = (options) => ({
     options,
     paused: false,
@@ -1023,6 +1029,9 @@ test("padded Alert playback falls back to the Frigate event clip", async () => {
     },
     shadowRoot: { querySelector: () => viewer },
     _signed: async (path) => path,
+    _browseCollectionController: {
+      findReviewForEvent: () => review,
+    },
     _popupMediaPresentationController: {
       attach: () => {},
       clear: () => {},
@@ -1060,6 +1069,66 @@ test("padded Alert playback falls back to the Frigate event clip", async () => {
     fallback.mediaElement.options.src.includes("/media/event-1/clip.mp4"),
     true,
   );
+  assert.deepEqual(fallback.transientNotice, {
+    title: "Showing event clip",
+    titleKey: "runtime.popup.eventClipFallbackTitle",
+    detail: "Extended playback was unavailable.",
+    detailKey: "runtime.popup.eventClipFallbackDetail",
+    duration: 3500,
+  });
+  assert.equal(fallback.infoOpts.review, review);
+});
+
+test("event clip fallback notice is removed after its short display", () => {
+  let timeoutCallback = null;
+  let removed = false;
+  const nodes = [];
+  const createElement = (tagName) => ({
+    tagName,
+    attributes: new Map(),
+    children: [],
+    setAttribute(name, value) {
+      this.attributes.set(name, value);
+    },
+    append(...children) {
+      this.children.push(...children);
+    },
+    remove() {
+      removed = true;
+    },
+  });
+  const controller = new PopupMediaLoaderController({}, {
+    createElement,
+    setTimeout: (callback, duration) => {
+      timeoutCallback = callback;
+      assert.equal(duration, 3500);
+      return 17;
+    },
+    clearTimeout: () => {},
+  });
+  const viewer = {
+    appendChild: (node) => nodes.push(node),
+  };
+
+  controller._mountTransientNotice(viewer, {
+    title: "Showing event clip",
+    titleKey: "runtime.popup.eventClipFallbackTitle",
+    detail: "Extended playback was unavailable.",
+    detailKey: "runtime.popup.eventClipFallbackDetail",
+    duration: 3500,
+  });
+
+  assert.equal(nodes.length, 1);
+  assert.equal(nodes[0].className, "popup-media-fallback-notice");
+  assert.equal(nodes[0].attributes.get("role"), "status");
+  assert.equal(nodes[0].children[0].textContent, "Showing event clip");
+  assert.equal(
+    nodes[0].children[1].textContent,
+    "Extended playback was unavailable.",
+  );
+  timeoutCallback();
+  assert.equal(removed, true);
+  assert.equal(controller._transientNoticeTimer, null);
 });
 
 test("popup media loader owns recording HLS cleanup", () => {

@@ -154,6 +154,7 @@ export class PopupMediaLoaderController {
     this._lifecycleController = lifecycleController;
     this._recordingHls = null;
     this._recordingAttemptAbort = null;
+    this._transientNoticeTimer = null;
     this._hlsJsCtorPromise = null;
     this._deps = {
       buildVideoOptionsForView,
@@ -178,6 +179,10 @@ export class PopupMediaLoaderController {
       createPopupViewResizeGrip,
       createPopupViewResizeController: (options) =>
         new PopupViewResizeController(options),
+      createElement: (tagName) =>
+        globalThis.document?.createElement?.(tagName) || null,
+      setTimeout: globalThis.setTimeout?.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout?.bind(globalThis),
       resolveRecordingHlsJsUrl,
       resolveRecordingPlaybackAlignment: null,
       ...loaderDeps,
@@ -276,6 +281,7 @@ export class PopupMediaLoaderController {
     infoEvent,
     infoOpts,
     onMediaError = null,
+    transientNotice = null,
   }) {
     const compact = infoOpts?.compact === true;
     const presentation = infoOpts?.presentation || "";
@@ -300,6 +306,7 @@ export class PopupMediaLoaderController {
       playing: playingId ? { id: playingId } : null,
     });
     const viewer = this._host._$("#viewer");
+    this._clearTransientNotice();
     const mobileFixedStage = this._usesMobileFixedPopupStage();
     viewer.classList?.toggle?.(
       "popup-media-mobile-fixed-stage",
@@ -311,6 +318,7 @@ export class PopupMediaLoaderController {
     } else {
       viewer.innerHTML = renderPlan.viewerHtml;
     }
+    this._mountTransientNotice(viewer, transientNotice);
     applyLocalizedText(viewer, this._host._localization?.t);
     const popup = this._host._$?.("#myPopup") || null;
     const body = popup?.querySelector(".popup-body");
@@ -393,6 +401,37 @@ export class PopupMediaLoaderController {
     this._host._preparePopupPlaybackTarget?.();
   }
 
+  _mountTransientNotice(viewer, notice) {
+    if (!viewer || !notice) return;
+    const container = this._deps.createElement?.("div");
+    const title = this._deps.createElement?.("strong");
+    const detail = this._deps.createElement?.("span");
+    if (!container || !title || !detail) return;
+
+    container.className = "popup-media-fallback-notice";
+    container.setAttribute?.("role", "status");
+    container.setAttribute?.("aria-live", "polite");
+    title.textContent = notice.title;
+    title.setAttribute?.("data-fvc-i18n", notice.titleKey);
+    detail.textContent = notice.detail;
+    detail.setAttribute?.("data-fvc-i18n", notice.detailKey);
+    container.append?.(title, detail);
+    viewer.appendChild?.(container);
+
+    const duration = Math.max(1, Number(notice.duration) || 3500);
+    this._transientNoticeTimer = this._deps.setTimeout?.(() => {
+      container.remove?.();
+      this._transientNoticeTimer = null;
+    }, duration) ?? null;
+  }
+
+  _clearTransientNotice() {
+    if (this._transientNoticeTimer !== null) {
+      this._deps.clearTimeout?.(this._transientNoticeTimer);
+      this._transientNoticeTimer = null;
+    }
+  }
+
   buildPopupVideo(src, { autoplay = true, muted = true } = {}) {
     const sourceOptions = typeof src === "string" ? { src } : {};
     return this._deps.createVideoElement(
@@ -438,12 +477,22 @@ export class PopupMediaLoaderController {
     });
   }
 
+  _withAlertReview(event, opts = {}) {
+    if (String(opts.mediaType || "").toLowerCase() !== "alert") return opts;
+    if (opts.review) return opts;
+    const review =
+      this._host._browseCollectionController?.findReviewForEvent?.(event) ||
+      null;
+    return review ? { ...opts, review } : opts;
+  }
+
   showClip(event, opts = {}) {
-    const range = this._resolveEventRecordingRange(event, opts);
+    const resolvedOpts = this._withAlertReview(event, opts);
+    const range = this._resolveEventRecordingRange(event, resolvedOpts);
     if (range) {
-      return this.showEventRecording(event, opts, range);
+      return this.showEventRecording(event, resolvedOpts, range);
     }
-    return this._showDirectClip(event, opts);
+    return this._showDirectClip(event, resolvedOpts);
   }
 
   async _showDirectClip(
@@ -451,6 +500,9 @@ export class PopupMediaLoaderController {
     opts = {},
     { id = event?.id || "", includeLookupInfo = false } = {},
   ) {
+    const showFallbackNotice = opts.showEventClipFallbackNotice === true;
+    const directClipOpts = { ...opts };
+    delete directClipOpts.showEventClipFallbackNotice;
     const fallbackEvent =
       event || {
         id,
@@ -460,7 +512,7 @@ export class PopupMediaLoaderController {
       };
     const renderPlan = buildPopupClipRenderPlan({
       id,
-      opts,
+      opts: directClipOpts,
       infoEvent: event,
       isIos: this._deps.isIOS,
       isSafari: this._deps.isSafari(),
@@ -482,9 +534,19 @@ export class PopupMediaLoaderController {
       mediaType: renderPlan.mediaType,
       infoEvent: renderPlan.infoEvent,
       infoOpts: renderPlan.infoOpts,
+      transientNotice: showFallbackNotice
+        ? {
+            title: "Showing event clip",
+            titleKey: "runtime.popup.eventClipFallbackTitle",
+            detail: "Extended playback was unavailable.",
+            detailKey: "runtime.popup.eventClipFallbackDetail",
+            duration: 3500,
+          }
+        : null,
       onMediaError: isM3u8Url(src)
         ? null
-        : () => this.showUnavailableClipFallback(fallbackEvent, opts),
+        : () =>
+            this.showUnavailableClipFallback(fallbackEvent, directClipOpts),
     });
     if (!isM3u8Url(src)) return true;
 
@@ -497,18 +559,19 @@ export class PopupMediaLoaderController {
     if (playable) return true;
 
     this.clearRecordingTransport();
-    this.showUnavailableClipFallback(fallbackEvent, opts);
+    this.showUnavailableClipFallback(fallbackEvent, directClipOpts);
     return false;
   }
 
   async showClipById(id, opts = {}) {
     if (!id) return;
     const event = this._host._findEventById(id);
-    const range = this._resolveEventRecordingRange(event, opts);
+    const resolvedOpts = this._withAlertReview(event || id, opts);
+    const range = this._resolveEventRecordingRange(event, resolvedOpts);
     if (range) {
-      return await this.showEventRecording(event, opts, range);
+      return await this.showEventRecording(event, resolvedOpts, range);
     }
-    return await this._showDirectClip(event, opts, {
+    return await this._showDirectClip(event, resolvedOpts, {
       id,
       includeLookupInfo: true,
     });
@@ -1054,6 +1117,7 @@ export class PopupMediaLoaderController {
             ...fallbackOpts,
             mediaType,
             skipPrePostRoll: true,
+            showEventClipFallbackNotice: true,
           });
         }
         return;
@@ -1091,6 +1155,7 @@ export class PopupMediaLoaderController {
   cancelPendingLoad() {
     this._nextPlaybackToken();
     this._recordingScrubController?.teardown?.();
+    this._clearTransientNotice();
     this.clearRecordingTransport();
   }
 

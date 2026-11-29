@@ -280,6 +280,8 @@
       "resizeHint": "Przeciągnij, aby zmienić rozmiar multimediów; kliknij lub dotknij dwukrotnie, aby przywrócić",
       "loading": "Wczytywanie…",
       "recordingUnavailable": "Nie można wczytać nagrania",
+      "eventClipFallbackTitle": "Wyświetlanie klipu zdarzenia",
+      "eventClipFallbackDetail": "Rozszerzone odtwarzanie było niedostępne.",
       "clipUnavailable": "Klip niedostępny",
       "clipFallbackDetail": "Wyświetlana jest migawka zdarzenia. Frigate zgłosił klip dla tego zdarzenia, ale nie udało się go wczytać.",
       "snapshotUnavailable": "Migawka niedostępna",

@@ -280,6 +280,8 @@
       "resizeHint": "Trascina per ridimensionare i contenuti della finestra; fai doppio clic o tocca due volte per ripristinare",
       "loading": "Caricamento…",
       "recordingUnavailable": "Impossibile caricare la registrazione",
+      "eventClipFallbackTitle": "Visualizzazione della clip dell'evento",
+      "eventClipFallbackDetail": "La riproduzione estesa non era disponibile.",
       "clipUnavailable": "Clip non disponibile",
       "clipFallbackDetail": "È mostrata l'istantanea dell'evento. Frigate ha segnalato una clip per questo evento, ma non è stato possibile caricarla per la riproduzione.",
       "snapshotUnavailable": "Istantanea non disponibile",

@@ -107,7 +107,7 @@ export class PopupInfoController {
     this._navigationPresentation = "";
     this._clearCardViewOverlay();
 
-    const markup = buildPopupInfoMarkup({ event, model });
+    const markup = buildPopupInfoMarkup({ event, model, options });
     info.innerHTML = markup.infoHtml;
     info.hidden = false;
     applyLocalizedText(info, this._t);

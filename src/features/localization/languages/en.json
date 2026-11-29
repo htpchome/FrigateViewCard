@@ -280,6 +280,8 @@
       "resizeHint": "Drag to resize popup media; double-click or double-tap to reset",
       "loading": "Loading…",
       "recordingUnavailable": "Unable to load recording",
+      "eventClipFallbackTitle": "Showing event clip",
+      "eventClipFallbackDetail": "Extended playback was unavailable.",
       "clipUnavailable": "Clip unavailable",
       "clipFallbackDetail": "Showing the event snapshot. Frigate reported a clip for this event, but playback could not be loaded.",
       "snapshotUnavailable": "Snapshot unavailable",

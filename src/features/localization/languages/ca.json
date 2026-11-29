@@ -280,6 +280,8 @@
       "resizeHint": "Arrossega per canviar la mida del contingut; fes doble clic o doble toc per restablir-la",
       "loading": "Carregant…",
       "recordingUnavailable": "No es pot carregar l'enregistrament",
+      "eventClipFallbackTitle": "Es mostra el clip de l'esdeveniment",
+      "eventClipFallbackDetail": "La reproducció ampliada no estava disponible.",
       "clipUnavailable": "Clip no disponible",
       "clipFallbackDetail": "Es mostra la instantània de l'esdeveniment. Frigate ha indicat que hi ha un clip, però no s'ha pogut carregar per reproduir-lo.",
       "snapshotUnavailable": "Instantània no disponible",

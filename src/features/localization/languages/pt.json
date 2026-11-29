@@ -280,6 +280,8 @@
       "resizeHint": "Arraste para redimensionar o conteúdo multimédia; clique ou toque duas vezes para repor",
       "loading": "A carregar…",
       "recordingUnavailable": "Não foi possível carregar a gravação",
+      "eventClipFallbackTitle": "A apresentar o clipe do evento",
+      "eventClipFallbackDetail": "A reprodução alargada não estava disponível.",
       "clipUnavailable": "Clipe indisponível",
       "clipFallbackDetail": "É apresentado o instantâneo do evento. O Frigate indicou um clipe para este evento, mas não foi possível carregá-lo para reprodução.",
       "snapshotUnavailable": "Instantâneo indisponível",

@@ -3,12 +3,27 @@ import assert from "node:assert/strict";
 
 import { EVENT_PRE_POST_ROLL_SECONDS } from "../src/constants.js";
 import {
+  formatFrigateEventScore,
   resolveFrigateEventDuration,
   resolveFrigateEventMediaDuration,
   resolveFrigateEventPrePostRollRange,
   resolveFrigateEventRecordingRange,
+  resolveFrigateEventScore,
   resolveFrigateReviewMediaEvent,
 } from "../src/integrations/frigate/event-media.js";
+
+test("Frigate event score accepts current and legacy event shapes", () => {
+  assert.equal(resolveFrigateEventScore({ top_score: 0.876 }), 88);
+  assert.equal(resolveFrigateEventScore({ score: 91 }), 91);
+  assert.equal(resolveFrigateEventScore({ data: { score: 0.934 } }), 93);
+  assert.equal(
+    resolveFrigateEventScore({ plus_data: { top_score: "0.72" } }),
+    72,
+  );
+  assert.equal(resolveFrigateEventScore({ score: "invalid" }), null);
+  assert.equal(formatFrigateEventScore({ data: { top_score: 0.934 } }), "93%");
+  assert.equal(formatFrigateEventScore(null), "");
+});
 
 test("Frigate event recording range can use the exact event bounds", () => {
   assert.deepEqual(

@@ -1,5 +1,6 @@
 import { cap, labelColor } from "../../helpers.js";
 import { ICONS } from "../../icons.js";
+import { formatFrigateEventScore } from "../../integrations/frigate/event-media.js";
 import { escapeHtml, escapeHtmlAttribute } from "../../shared/html.js";
 
 const formatMediaTypeLabel = (mediaType = "") => {
@@ -147,9 +148,7 @@ export const buildPopupInfoModel = ({
   const score =
     options.score != null
       ? options.score
-      : event?.top_score != null
-        ? `${Math.round(event.top_score * 100)}%`
-        : "-";
+      : formatFrigateEventScore(event) || "-";
   const zone =
     options.zone || (event?.zones?.length ? event.zones[0] : "-");
   const objects =
@@ -283,16 +282,78 @@ export const buildCardViewPopupOverlayMarkup = ({
 export const buildPopupInfoMarkup = ({
   event = null,
   model,
+  options = {},
   icons = ICONS,
   resolveLabelColor = labelColor,
 } = {}) => {
   if (!model) return { headText: "", infoHtml: "" };
 
-  const color = resolveLabelColor(event?.label || model.mediaType);
-  const subLabel = String(event?.sub_label || "").trim();
+  const review = options.review || null;
+  const cameraBadge = String(
+    review?.camera || event?.camera || model.camera || "",
+  )
+    .replace(/_/g, " ")
+    .trim();
+  const reviewObjects = Array.isArray(review?.data?.objects)
+    ? review.data.objects
+    : [];
+  const rawObjectLabels = reviewObjects.length
+    ? reviewObjects
+    : [event?.label || model.titleLabel];
+  const seenObjectLabels = new Set();
+  const objectLabels = rawObjectLabels
+    .map((value) => String(value || "").trim())
+    .filter((value) => {
+      const key = value.toLowerCase();
+      if (!key || seenObjectLabels.has(key)) return false;
+      seenObjectLabels.add(key);
+      return true;
+    });
+  const reviewSubLabels = Array.isArray(review?.data?.sub_labels)
+    ? review.data.sub_labels
+    : [review?.data?.sub_labels];
+  const subLabel =
+    reviewSubLabels
+      .map((value) => String(value || "").trim())
+      .find(Boolean) || String(event?.sub_label || "").trim();
   const subLabelColor = subLabel
     ? resolveLabelColor(subLabel.toLowerCase())
     : "";
+  const objectBadges = objectLabels
+    .map((label) => {
+      const color = resolveLabelColor(label.toLowerCase());
+      return `<span class="tb review-object-tag list-bubble" style="--list-tag-color:${escapeHtmlAttribute(color)}">${escapeHtml(cap(label))}</span>`;
+    })
+    .join("");
+  const mediaBadgeType =
+    String(review?.severity || model.mediaType || "").toLowerCase();
+  const mediaBadgeLabel = formatMediaTypeLabel(mediaBadgeType);
+  const mediaBadgeKey = mediaTypeTranslationKey(mediaBadgeType);
+  const mediaBadgeClass = ["alert", "detection"].includes(mediaBadgeType)
+    ? `review-severity-chip review-severity-chip--${mediaBadgeType}`
+    : mediaBadgeType === "clip"
+      ? "bc"
+      : mediaBadgeType === "snapshot"
+        ? "bs"
+        : "";
+  const mediaBadge = mediaBadgeClass
+    ? `<span class="${mediaBadgeClass} list-bubble"${mediaBadgeKey ? ` data-fvc-i18n="${mediaBadgeKey}"` : ""}>${escapeHtml(mediaBadgeLabel)}</span>`
+    : "";
+  const titleLabelKey =
+    !event?.label &&
+    model.titleLabel === formatMediaTypeLabel(model.mediaType)
+      ? mediaTypeTranslationKey(model.mediaType)
+      : "";
+  const titleLabelMarker = titleLabelKey
+    ? ` data-fvc-i18n="${titleLabelKey}"`
+    : "";
+  const useUnifiedBadges = ["alert", "clip"].includes(
+    String(model.mediaType || "").toLowerCase(),
+  );
+  const legacyColor = resolveLabelColor(event?.label || model.mediaType);
+  const titleBadges = useUnifiedBadges
+    ? `${cameraBadge ? `<span class="cam-badge list-bubble">${escapeHtml(cameraBadge)}</span>` : ""}${objectBadges || `<span class="tb review-object-tag list-bubble" style="--list-tag-color:${escapeHtmlAttribute(legacyColor)}"${titleLabelMarker}>${escapeHtml(model.titleLabel)}</span>`}${subLabel ? `<span class="subl list-bubble" style="--list-tag-color:${escapeHtmlAttribute(subLabelColor)}">${escapeHtml(cap(subLabel))}</span>` : ""}${mediaBadge}`
+    : `<span class="tb" style="background:${escapeHtmlAttribute(legacyColor)}33;color:${escapeHtmlAttribute(legacyColor)}"${titleLabelMarker}>${escapeHtml(model.titleLabel)}</span>${subLabel ? `<span class="subl list-bubble" style="--list-tag-color:${escapeHtmlAttribute(subLabelColor)}">${escapeHtml(cap(subLabel))}</span>` : ""}`;
   const downloadButtons = (model.downloadActions || [])
     .map((action) => buildPopupInfoDownloadButtonMarkup(action, icons))
     .join("");
@@ -305,12 +366,6 @@ export const buildPopupInfoMarkup = ({
     : escapeHtml(mediaHeading);
   const cameraHeading = cap(String(model.camera || "-").toLowerCase());
   const headText = `${mediaHeading} - ${cameraHeading} - ${compactTime} - ${model.shortDate}`;
-  const titleLabelKey = !event?.label && model.titleLabel === formatMediaTypeLabel(model.mediaType)
-    ? mediaTypeTranslationKey(model.mediaType)
-    : "";
-  const titleLabelMarker = titleLabelKey
-    ? ` data-fvc-i18n="${titleLabelKey}"`
-    : "";
 
   return {
     headText,
@@ -318,8 +373,7 @@ export const buildPopupInfoMarkup = ({
           <h2 class="popup-info-head" id="popup-info-head"><span class="popup-info-head-text">${mediaHeadingMarkup} - ${escapeHtml(cameraHeading)} - <span data-fvc-date-format="compactTime" data-fvc-date-ts="${escapeHtmlAttribute(model.startTime)}">${escapeHtml(compactTime)}</span> - <span data-fvc-date-format="shortDate" data-fvc-date-ts="${escapeHtmlAttribute(model.startTime)}">${escapeHtml(model.shortDate)}</span></span></h2>
           <div class="popup-info-content">
             <div class="popup-info-title">
-              <span class="tb" style="background:${escapeHtmlAttribute(color)}33;color:${escapeHtmlAttribute(color)}"${titleLabelMarker}>${escapeHtml(model.titleLabel)}</span>
-              ${subLabel ? `<span class="subl list-bubble" style="--list-tag-color:${escapeHtmlAttribute(subLabelColor)}">${escapeHtml(cap(subLabel))}</span>` : ""}
+              ${titleBadges}
             </div>
             <div class="popup-info-grid">
               <div class="popup-info-row"><span class="popup-info-k" data-fvc-i18n="runtime.popup.info.camera">Camera</span><span class="popup-info-v">${escapeHtml(model.camera)}</span></div>
