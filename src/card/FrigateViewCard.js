@@ -245,6 +245,13 @@ import {
   extractRealtimeMessageSeverity,
 } from "../features/slideshow/routing.js";
 
+const RECORDED_MEDIA_PLAYBACK_TABS = new Set([
+  "alerts",
+  "clips",
+  "recordings",
+  "kept",
+]);
+
 export class FrigateViewCard extends HTMLElement {
   constructor() {
     super();
@@ -2747,6 +2754,7 @@ export class FrigateViewCard extends HTMLElement {
     });
 
     this._tab = activeTab;
+    this._prepareRecordedMediaPlayback(activeTab);
     this._tabsMarkupCache = tabsMarkup;
     this._toolsMarkupCache = toolsMarkup;
     return tabsMarkup; // Return only tabs for backward compatibility
@@ -2785,6 +2793,13 @@ export class FrigateViewCard extends HTMLElement {
 
   async _loadTabData(tab) {
     await this._browseTabDataController.loadTabData(tab);
+  }
+
+  _prepareRecordedMediaPlayback(tab = this._tab) {
+    if (!RECORDED_MEDIA_PLAYBACK_TABS.has(String(tab || ""))) return;
+    const preparation =
+      this._popupMediaLoaderController?.prepareRecordingPlayback?.();
+    preparation?.catch?.(() => {});
   }
 
   _isGridMixedListMode() {
@@ -4021,11 +4036,7 @@ export class FrigateViewCard extends HTMLElement {
     this._syncBrowseHeadModeClass();
     this._syncToolbarButtons();
     this._renderListLabel();
-    if (tab === "recordings") {
-      const preparation =
-        this._popupMediaLoaderController?.prepareRecordingPlayback?.();
-      preparation?.catch?.(() => {});
-    }
+    this._prepareRecordedMediaPlayback(tab);
     void this._loadTabData(tab);
     this._renderList();
     if (!this._shouldPreserveScrollOnTabSwitch(prevTab, tab)) {

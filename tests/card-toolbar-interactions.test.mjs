@@ -171,10 +171,34 @@ test("selecting Recordings prepares playback while its list hydrates", () => {
       },
     },
   };
+  context._prepareRecordedMediaPlayback =
+    FrigateViewCard.prototype._prepareRecordedMediaPlayback;
 
   FrigateViewCard.prototype._setTab.call(context, "recordings");
 
   assert.deepEqual(calls, ["prepare-playback", "load:recordings"]);
+});
+
+test("recorded-media tabs prepare HLS while snapshots do not", () => {
+  const prepared = [];
+  const context = {
+    _popupMediaLoaderController: {
+      prepareRecordingPlayback: () => {
+        prepared.push("prepare");
+        return Promise.resolve();
+      },
+    },
+  };
+
+  for (const tab of ["alerts", "clips", "recordings", "kept"]) {
+    FrigateViewCard.prototype._prepareRecordedMediaPlayback.call(context, tab);
+  }
+  FrigateViewCard.prototype._prepareRecordedMediaPlayback.call(
+    context,
+    "snapshot",
+  );
+
+  assert.equal(prepared.length, 4);
 });
 
 test("Single View alert takeover toolbar button reaches its controller", () => {

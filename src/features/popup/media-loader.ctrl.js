@@ -29,7 +29,6 @@ import {
 } from "../recordings/index.js";
 import {
   resolveFrigateEventPrePostRollRange,
-  resolveFrigateEventRecordingRange,
 } from "../../integrations/frigate/event-media.js";
 import {
   POPUP_VIEW_INITIAL_MAX_HEIGHT_RATIO,
@@ -431,20 +430,12 @@ export class PopupMediaLoaderController {
   }
 
   _resolveEventRecordingRange(event, opts = {}) {
-    const configuredRange = resolveFrigateEventPrePostRollRange({
+    return resolveFrigateEventPrePostRollRange({
       event,
       enabled:
         opts.skipPrePostRoll !== true &&
         this._deps.isEventPrePostRollEnabled(),
     });
-    if (configuredRange) return configuredRange;
-
-    const shouldUseEventRecordingRange =
-      this._deps.isIOS ||
-      (this._deps.isSafari() && this._deps.supportsNativeHls());
-    return shouldUseEventRecordingRange
-      ? resolveFrigateEventRecordingRange({ event })
-      : null;
   }
 
   showClip(event, opts = {}) {

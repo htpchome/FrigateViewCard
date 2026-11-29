@@ -115,11 +115,18 @@ test("popup video remains in one loading state until playable", () => {
 
 test("showClipById routes iOS HLS clips through the shared source loader", async () => {
   const host = {
-    _findEventById: (id) => ({ id, has_clip: true, start_time: 10 }),
+    _findEventById: (id) => ({
+      id,
+      camera: "front_door",
+      has_clip: true,
+      start_time: 10,
+      end_time: 13,
+    }),
     _media: (id, file) => `/media/${id}/${file}`,
   };
   const controller = new PopupMediaLoaderController(host, {
     isIOS: true,
+    isEventPrePostRollEnabled: () => false,
     buildVideoOptionsForView: (_view, options) => options,
     createVideoElement: (options) => ({ options }),
   });
@@ -222,20 +229,7 @@ test("Chromium keeps MP4 without probing native HLS", async () => {
   );
 });
 
-test("Safari clips use the exact camera VOD range without configured padding", async () => {
-  const calls = [];
-  const viewer = { innerHTML: "", appended: null };
-  const video = {
-    paused: false,
-    seeking: false,
-    currentSrc: "",
-    src: "",
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    pause: () => {},
-    play: () => Promise.resolve(),
-    canPlayType: () => "probably",
-  };
+test("Safari clips avoid camera VOD when configured padding is disabled", () => {
   const event = {
     id: "event-1",
     camera: "front_door",
@@ -243,74 +237,14 @@ test("Safari clips use the exact camera VOD range without configured padding", a
     end_time: 110.2,
     has_clip: true,
   };
-  const host = {
-    _playSeq: 0,
-    _cc: () => ({ clientId: "frigate", cam: "front_door" }),
-    _frigateContextForCameraName: () => ({
-      clientId: "frigate",
-      cam: "front_door",
-    }),
-    _findEventById: () => event,
-    _popupInfoController: { render: () => {} },
-    _popupCarouselController: { render: () => {} },
-    _popupMediaControlsController: {
-      initialize: () => {},
-      ensurePlaybackButtons: () => {},
-      showTemporarily: () => {},
-      syncPlaybackButtons: () => {},
-      update: () => {},
-    },
-    _popupRecordingScrubController: {},
-    _popupLifecycleController: {
-      enter: () => {},
-      clearMediaCleanup: () => {},
-      setMediaState: (state) => calls.push(["state", state]),
-      setMediaCleanup: () => {},
-      setMediaCamera: () => {},
-    },
-    shadowRoot: { querySelector: () => viewer },
-    _signed: async (path) => {
-      calls.push(["signed", path]);
-      return `signed:${path}`;
-    },
+  const controller = new PopupMediaLoaderController({
     _isSafari: () => true,
     _supportsNativeHlsPlayback: () => true,
-    _popupMediaPresentationController: { attach: () => {} },
-    _scheduleRotateOverlayUpdate: () => {},
-    _preparePopupPlaybackTarget: () => {},
-  };
-  const controller = new PopupMediaLoaderController(host, {
-    isIOS: false,
+  }, {
     isEventPrePostRollEnabled: () => false,
-    buildVideoOptionsForView: (_view, options) => options,
-    createVideoElement: () => video,
-    mountNodeIntoSlot: (slot, node) => {
-      slot.appended = node;
-    },
   });
-  controller.tryRecordingSource = async (_video, source) => {
-    calls.push(["try-source", source]);
-    return true;
-  };
 
-  await controller.showClipById(event.id, { mediaType: "alert" });
-
-  assert.equal(
-    calls.some(
-      ([kind, path]) =>
-        kind === "signed" &&
-        path.includes("/vod/front_door/start/100/end/111/index.m3u8"),
-    ),
-    true,
-  );
-  assert.deepEqual(
-    calls.find(([kind]) => kind === "state")?.[1]?.playing,
-    {
-      id: "event-1",
-      eventRecordingStart: 100,
-      eventRecordingEnd: 111,
-    },
-  );
+  assert.equal(controller._resolveEventRecordingRange(event), null);
 });
 
 test("event playback uses a containing recording boundary without changing its visible range", async () => {
