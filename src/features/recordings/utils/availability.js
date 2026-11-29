@@ -27,6 +27,34 @@ export function mergeRecordingDayChunks(current = [], incoming = []) {
   );
 }
 
+export function resolveRecordingsTailRefresh(bounds = {}, recordings = []) {
+  const latestStart = (Array.isArray(recordings) ? recordings : []).reduce(
+    (latest, recording) =>
+      Math.max(latest, Number(recording?.start_time) || 0),
+    0,
+  );
+  if (!latestStart) return null;
+  return {
+    replaceFrom: latestStart,
+    requestAfter: Math.max(Number(bounds?.start) || 0, latestStart - 1),
+  };
+}
+
+export function mergeRecordingDayTailRefresh(
+  current = [],
+  incoming = [],
+  replaceFrom = 0,
+) {
+  const preserved = (Array.isArray(current) ? current : []).filter(
+    (recording) => Number(recording?.start_time || 0) < replaceFrom,
+  );
+  return mergeRecordingDayChunks(preserved, incoming);
+}
+
+export function recordingDayListsEqual(left = [], right = []) {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
 export function resolvePreparedRecordingsDayTransition({
   direction = 0,
   bounds = null,

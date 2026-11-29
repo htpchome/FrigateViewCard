@@ -414,6 +414,39 @@ test("fetchRecordingsInBounds deduplicates concurrent day requests", async () =>
   );
 });
 
+test("stale recording refresh requests only the newest cached tail", async () => {
+  const bounds = { start: 100, end: 500 };
+  const key = "client-a|front|100|500";
+  const cached = [
+    { id: "older", start_time: 200, end_time: 299 },
+    { id: "current", start_time: 300, end_time: 340 },
+  ];
+  const requests = [];
+  const dayCache = new RecordingsDayCache();
+  dayCache.setRecordings(key, cached, { fetchedAt: 1 });
+  const host = {
+    _recordingsDayCache: dayCache,
+    _recordingsDayRequestCache: new Map(),
+    _ws: async (payload) => {
+      requests.push(payload);
+      return [{ id: "current", start_time: 300, end_time: 340 }];
+    },
+  };
+  const controller = new RecordingsBrowseNavController(host);
+
+  const refreshed = await controller.fetchRecordingsInBounds(
+    bounds,
+    "client-a",
+    "front",
+    { forceRefresh: true },
+  );
+
+  assert.strictEqual(refreshed, cached);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].after, 299);
+  assert.equal(requests[0].before, 500);
+});
+
 test("an in-flight day request cannot repopulate a reset cache", async () => {
   const bounds = { start: 100, end: 199 };
   let releaseRequest;
@@ -445,22 +478,21 @@ test("an in-flight day request cannot repopulate a reset cache", async () => {
   );
 });
 
-test("fetchRecordingsInBoundsProgressively paints newest slices before completing the day", async () => {
+test("fetchRecordingsInBoundsProgressively hydrates the day with one request", async () => {
   const bounds = { start: 100, end: 400 };
   const requests = [];
   const paints = [];
+  const expected = [
+    { id: "oldest", start_time: 150, end_time: 190 },
+    { id: "middle", start_time: 250, end_time: 290 },
+    { id: "newest", start_time: 350, end_time: 390 },
+  ];
   const host = {
     _recordingsDayCache: new RecordingsDayCache(),
     _recordingsDayRequestCache: new Map(),
     _ws: async ({ after, before }) => {
       requests.push([after, before]);
-      if (after === 300) {
-        return [{ id: "newest", start_time: 350, end_time: 390 }];
-      }
-      if (after === 200) {
-        return [{ id: "middle", start_time: 250, end_time: 290 }];
-      }
-      return [{ id: "oldest", start_time: 150, end_time: 190 }];
+      return expected;
     },
   };
   const controller = new RecordingsBrowseNavController(host);
@@ -471,8 +503,6 @@ test("fetchRecordingsInBoundsProgressively paints newest slices before completin
     "front",
     {
       before: 400,
-      chunkSeconds: 100,
-      newestChunkSeconds: 100,
       onProgress: (partial, state) => {
         paints.push({
           ids: partial.map((recording) => recording.id),
@@ -482,14 +512,8 @@ test("fetchRecordingsInBoundsProgressively paints newest slices before completin
     },
   );
 
-  assert.deepEqual(requests, [
-    [300, 400],
-    [200, 300],
-    [100, 200],
-  ]);
+  assert.deepEqual(requests, [[100, 400]]);
   assert.deepEqual(paints, [
-    { ids: ["newest"], complete: false },
-    { ids: ["middle", "newest"], complete: false },
     { ids: ["oldest", "middle", "newest"], complete: true },
   ]);
   assert.deepEqual(
@@ -513,19 +537,11 @@ test("fetchRecordingsInBoundsProgressively paints newest slices before completin
   assert.equal(host._recordingsDayRequestCache.size, 0);
 });
 
-test("fetchRecordingsInBoundsProgressively replays completed slices to a returning consumer", async () => {
+test("concurrent day hydrations share one request and publish once each", async () => {
   const bounds = { start: 0, end: 7_200 };
-  let releaseNewest;
-  let releaseOldest;
-  let markOldestStarted;
-  const oldestStarted = new Promise((resolve) => {
-    markOldestStarted = resolve;
-  });
-  const newestRequest = new Promise((resolve) => {
-    releaseNewest = resolve;
-  });
-  const oldestRequest = new Promise((resolve) => {
-    releaseOldest = resolve;
+  let releaseRequest;
+  const request = new Promise((resolve) => {
+    releaseRequest = resolve;
   });
   let requestCount = 0;
   const host = {
@@ -533,102 +549,43 @@ test("fetchRecordingsInBoundsProgressively replays completed slices to a returni
     _recordingsDayRequestCache: new Map(),
     _ws: async () => {
       requestCount += 1;
-      if (requestCount === 1) return await newestRequest;
-      markOldestStarted();
-      return await oldestRequest;
+      return await request;
     },
   };
   const controller = new RecordingsBrowseNavController(host);
   const firstPaints = [];
   const returningPaints = [];
-  let markNewestPainted;
-  const newestPainted = new Promise((resolve) => {
-    markNewestPainted = resolve;
-  });
   const first = controller.fetchRecordingsInBoundsProgressively(
     bounds,
     "client-a",
     "front",
     {
       before: 7_200,
-      onProgress: (items, state) => {
-        firstPaints.push({
-          ids: items.map((item) => item.id),
-          start: state.chunk?.start,
-        });
-        if (state.chunk?.start === 3_600) markNewestPainted();
-      },
+      onProgress: (items) => firstPaints.push(items),
     },
   );
-
-  releaseNewest([{ id: "newest", start_time: 3_700, end_time: 7_100 }]);
-  await Promise.all([oldestStarted, newestPainted]);
-
   const returning = controller.fetchRecordingsInBoundsProgressively(
     bounds,
     "client-a",
     "front",
     {
       before: 7_200,
-      onProgress: (items, state) => {
-        returningPaints.push({
-          ids: items.map((item) => item.id),
-          start: state.chunk?.start,
-        });
-      },
+      onProgress: (items) => returningPaints.push(items),
     },
   );
 
-  assert.deepEqual(returningPaints, [
-    { ids: ["newest"], start: 3_600 },
-  ]);
-
-  releaseOldest([{ id: "oldest", start_time: 100, end_time: 3_500 }]);
+  assert.equal(requestCount, 1);
+  assert.deepEqual(firstPaints, []);
+  assert.deepEqual(returningPaints, []);
+  const recordings = [
+    { id: "oldest", start_time: 100, end_time: 3_500 },
+    { id: "newest", start_time: 3_700, end_time: 7_100 },
+  ];
+  releaseRequest(recordings);
   await Promise.all([first, returning]);
 
-  assert.deepEqual(firstPaints, [
-    { ids: ["newest"], start: 3_600 },
-    { ids: ["oldest", "newest"], start: 0 },
-  ]);
-  assert.deepEqual(returningPaints, firstPaints);
-});
-
-test("fetchRecordingsInBoundsProgressively keeps painted data when an older slice fails", async () => {
-  const bounds = { start: 100, end: 300 };
-  const paints = [];
-  let requestCount = 0;
-  const host = {
-    _recordingsDayCache: new RecordingsDayCache(),
-    _recordingsDayRequestCache: new Map(),
-    _ws: async () => {
-      requestCount += 1;
-      if (requestCount > 1) throw new Error("offline");
-      return [{ id: "newest", start_time: 250, end_time: 290 }];
-    },
-  };
-  const controller = new RecordingsBrowseNavController(host);
-
-  const recordings = await controller.fetchRecordingsInBoundsProgressively(
-    bounds,
-    "client-a",
-    "front",
-    {
-      before: 300,
-      chunkSeconds: 100,
-      newestChunkSeconds: 100,
-      onProgress: (partial) => paints.push(partial),
-    },
-  );
-
-  assert.deepEqual(recordings, [
-    { id: "newest", start_time: 250, end_time: 290 },
-  ]);
-  assert.equal(paints.length, 1);
-  assert.equal(
-    host._recordingsDayCache.hasRecordings("client-a|front|100|300"),
-    false,
-  );
-  assert.equal(host._recordingsDayRequestCache.size, 0);
+  assert.deepEqual(firstPaints, [recordings]);
+  assert.deepEqual(returningPaints, [recordings]);
 });
 
 test("fetchRecordingsInBoundsProgressively rejects when the newest slice fails", async () => {
@@ -647,7 +604,7 @@ test("fetchRecordingsInBoundsProgressively rejects when the newest slice fails",
       bounds,
       "client-a",
       "front",
-      { before: 300, chunkSeconds: 100, newestChunkSeconds: 100 },
+      { before: 300 },
     ),
     /offline/,
   );

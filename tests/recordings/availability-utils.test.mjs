@@ -5,6 +5,9 @@ import {
   buildPreparedRecordingsDayResult,
   buildRecordingsDayCacheKey,
   mergeRecordingDayChunks,
+  mergeRecordingDayTailRefresh,
+  recordingDayListsEqual,
+  resolveRecordingsTailRefresh,
   normalizeFetchedRecordingsAvailability,
   resolveCommittedRecordingsDayState,
   resolvePreparedRecordingsDayTransition,
@@ -31,6 +34,33 @@ test("mergeRecordingDayChunks deduplicates boundary items and sorts by start", (
       { id: "newer", start_time: 300, end_time: 400 },
     ],
   );
+});
+
+test("recording tail refresh replaces the newest cached range", () => {
+  const cached = [
+    { id: "older", start_time: 100, end_time: 199 },
+    { id: "current", start_time: 200, end_time: 240 },
+  ];
+  const tail = resolveRecordingsTailRefresh(
+    { start: 0, end: 400 },
+    cached,
+  );
+  assert.deepEqual(tail, { replaceFrom: 200, requestAfter: 199 });
+
+  const refreshed = mergeRecordingDayTailRefresh(
+    cached,
+    [
+      { id: "current", start_time: 200, end_time: 299 },
+      { id: "new", start_time: 300, end_time: 320 },
+    ],
+    tail.replaceFrom,
+  );
+  assert.deepEqual(refreshed, [
+    { id: "older", start_time: 100, end_time: 199 },
+    { id: "current", start_time: 200, end_time: 299 },
+    { id: "new", start_time: 300, end_time: 320 },
+  ]);
+  assert.equal(recordingDayListsEqual(refreshed, refreshed.slice()), true);
 });
 
 test("buildRecordingsDayCacheKey combines client, camera, and bounds", () => {

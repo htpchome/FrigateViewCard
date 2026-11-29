@@ -2215,7 +2215,6 @@ test("loadWindowRecordings resolves day bounds without card-owned recordings wra
     },
     "renderList",
     "renderList",
-    "renderList",
   ]);
   assert.deepEqual(host._recordings, [
     { id: "recording-1", start_time: 120, end_time: 180 },
@@ -2335,12 +2334,13 @@ test("loadWindowRecordings reuses a fresh current-day cache without fetching", a
   let requestCount = 0;
   const dayCache = new RecordingsDayCache();
   dayCache.setRecordings(key, cached, { fetchedAt: Date.now() });
+  const renders = [];
   const host = {
     _winEnd: 150,
     _config: { refresh_seconds: 45 },
     _activeCam: { entity: "camera.front" },
     _camCache: { "camera.front": {} },
-    _recordings: [],
+    _recordings: cached,
     _recordingsDayCache: dayCache,
     _recordingsDayBounds: () => bounds,
     _cc: () => ({ clientId: "frigate", cam: "front" }),
@@ -2348,7 +2348,7 @@ test("loadWindowRecordings reuses a fresh current-day cache without fetching", a
       requestCount += 1;
       return [];
     },
-    _renderList: () => {},
+    _renderList: () => renders.push(host._recordings),
   };
   const controller = new BrowseWindowLoaderController(host);
 
@@ -2359,8 +2359,43 @@ test("loadWindowRecordings reuses a fresh current-day cache without fetching", a
   );
 
   assert.deepEqual(recordings, cached);
-  assert.deepEqual(host._recordings, cached);
+  assert.strictEqual(host._recordings, cached);
   assert.equal(requestCount, 0);
+  assert.deepEqual(renders, []);
+});
+
+test("stale current-day cache remains rendered when its tail is unchanged", async () => {
+  const bounds = { start: 100, end: 199 };
+  const key = "frigate|front|100|199";
+  const cached = [{ id: "cached", start_time: 110, end_time: 120 }];
+  const dayCache = new RecordingsDayCache();
+  dayCache.setRecordings(key, cached, { fetchedAt: Date.now() - 60_000 });
+  const renders = [];
+  const fetches = [];
+  const host = {
+    _winEnd: 150,
+    _config: { refresh_seconds: 15 },
+    _activeCam: { entity: "camera.front" },
+    _camCache: { "camera.front": {} },
+    _recordings: cached,
+    _recordingsDayCache: dayCache,
+    _recordingsDayBounds: () => bounds,
+    _cc: () => ({ clientId: "frigate", cam: "front" }),
+    _recordingsBrowseNavController: {
+      async fetchRecordingsInBounds(_bounds, _clientId, _cam, options) {
+        fetches.push(options);
+        return cached;
+      },
+    },
+    _renderList: () => renders.push(host._recordings),
+  };
+  const controller = new BrowseWindowLoaderController(host);
+
+  await controller.loadWindowRecordings("frigate", "front", 150);
+
+  assert.deepEqual(fetches, [{ forceRefresh: true, before: 150 }]);
+  assert.deepEqual(renders, []);
+  assert.strictEqual(host._recordings, cached);
 });
 
 test("camera-group recordings load both physical members in parallel", async () => {

@@ -10,7 +10,10 @@ import {
   WINDOW_FETCH_PAGE_LIMIT,
 } from "../../constants.js";
 import { fetchWindowedItems } from "../../data/window-fetch.js";
-import { buildRecordingsDayCacheKey } from "../recordings/utils/availability.js";
+import {
+  buildRecordingsDayCacheKey,
+  recordingDayListsEqual,
+} from "../recordings/utils/availability.js";
 import { ensureRecordingsDayCache } from "../recordings/day-cache.js";
 import {
   buildRecordingLoadingSlots,
@@ -2026,13 +2029,18 @@ export class BrowseWindowLoaderController {
     const cachedRecordings = hasCached
       ? dayCache.getRecordings(cacheKey) || []
       : [];
+    const cachedRecordingsArePublished =
+      !isCameraGroup(this._host._activeCam) &&
+      recordingDayListsEqual(this._host._recordings, cachedRecordings);
     if (hasCached) {
-      this._publishRecordingsDay(
-        clientId,
-        cam,
-        bounds,
-        cachedRecordings,
-      );
+      if (!cachedRecordingsArePublished) {
+        this._publishRecordingsDay(
+          clientId,
+          cam,
+          bounds,
+          cachedRecordings,
+        );
+      }
     } else {
       this._addRecordingLoadingSlots(
         bounds,
@@ -2072,6 +2080,7 @@ export class BrowseWindowLoaderController {
               state.chunk,
               primaryEntity,
             );
+            if (state.replay === true && state.publish !== true) return;
             this._publishRecordingsDay(
               clientId,
               cam,
@@ -2081,7 +2090,10 @@ export class BrowseWindowLoaderController {
           },
         },
       );
-      if (recordings !== lastProgressRecordings) {
+      if (
+        recordings !== lastProgressRecordings &&
+        (!hasCached || recordings !== cachedRecordings)
+      ) {
         this._publishRecordingsDay(clientId, cam, bounds, recordings);
       }
       if (this._recordingsContextMatches(clientId, cam, bounds)) {
@@ -2151,6 +2163,7 @@ export class BrowseWindowLoaderController {
               state.chunk,
               context.entity,
             );
+            if (state.replay === true && state.publish !== true) return;
             cache.recordings = Array.isArray(partialRecordings)
               ? partialRecordings
               : [];
@@ -2300,7 +2313,7 @@ export class BrowseWindowLoaderController {
         bounds,
         clientId,
         cam,
-        { forceRefresh },
+        { forceRefresh, before },
       );
     }
 

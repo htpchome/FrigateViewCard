@@ -1,7 +1,9 @@
 import {
   buildPreparedRecordingsDayResult,
   buildRecordingsDayCacheKey,
-  mergeRecordingDayChunks,
+  mergeRecordingDayTailRefresh,
+  recordingDayListsEqual,
+  resolveRecordingsTailRefresh,
   resolveCommittedRecordingsDayState,
   resolvePreparedRecordingsDayTransition,
   resolveCachedRecordingsAvailability,
@@ -13,7 +15,6 @@ import {
   resolveRecordingsBrowseNavState,
 } from "./utils/browse-nav.js";
 import {
-  buildRecordingsDayFetchChunks,
   resolveOffsetRecordingsDayBounds,
   resolveRecordingsDayBounds,
 } from "./utils/day.js";
@@ -27,7 +28,6 @@ import { ensureRecordingsDayCache } from "./day-cache.js";
 export class RecordingsBrowseNavController {
   constructor(host) {
     this._host = host;
-    this._progressiveRequestStates = new Map();
     this._scheduledBrowseNavKey = "";
     this._activeBrowseNavKey = "";
     this._lastBrowseNavKey = "";
@@ -175,31 +175,57 @@ export class RecordingsBrowseNavController {
     bounds,
     clientId,
     cam,
-    { forceRefresh = false } = {},
+    { forceRefresh = false, before = null } = {},
   ) {
     if (!bounds || !clientId || !cam) return [];
     const key = buildRecordingsDayCacheKey(clientId, cam, bounds);
     const dayCache = this._recordingsDayCache();
-    if (!forceRefresh && dayCache.hasRecordings(key)) {
-      return dayCache.getRecordings(key) || [];
+    const hasCached = dayCache.hasRecordings(key);
+    const cachedRecordings = hasCached
+      ? dayCache.getRecordings(key) || []
+      : [];
+    if (!forceRefresh && hasCached) {
+      return cachedRecordings;
     }
+
+    const tailRefresh = forceRefresh
+      ? resolveRecordingsTailRefresh(bounds, cachedRecordings)
+      : null;
 
     const requestCache = this._recordingsRequestCache();
     if (requestCache.has(key)) return await requestCache.get(key);
 
     const request = (async () => {
+      const requestedBefore = Number(before);
+      const requestBefore =
+        Number.isFinite(requestedBefore) && requestedBefore > bounds.start
+          ? Math.min(bounds.end, Math.floor(requestedBefore))
+          : bounds.end;
       const recordings = await this._host._ws({
         type: "frigate/recordings/get",
         instance_id: clientId,
         camera: cam,
-        after: Math.max(0, bounds.start),
-        before: bounds.end,
+        after: Math.max(0, tailRefresh?.requestAfter ?? bounds.start),
+        before: requestBefore,
       });
       const fetched = resolveFetchedRecordingsAvailabilityState(recordings);
-      dayCache.setRecordings(key, fetched.recordings, {
+      const refreshedRecordings = tailRefresh
+        ? mergeRecordingDayTailRefresh(
+            cachedRecordings,
+            fetched.recordings,
+            tailRefresh.replaceFrom,
+          )
+        : fetched.recordings;
+      const nextRecordings = recordingDayListsEqual(
+        cachedRecordings,
+        refreshedRecordings,
+      )
+        ? cachedRecordings
+        : refreshedRecordings;
+      dayCache.setRecordings(key, nextRecordings, {
         fetchedAt: Date.now(),
       });
-      return fetched.recordings;
+      return nextRecordings;
     })();
     requestCache.set(key, request);
     try {
@@ -215,113 +241,30 @@ export class RecordingsBrowseNavController {
     cam,
     {
       before = null,
-      chunkSeconds = 60 * 60,
-      newestChunkSeconds = null,
       onProgress = null,
     } = {},
   ) {
     if (!bounds || !clientId || !cam) return [];
-    const key = buildRecordingsDayCacheKey(clientId, cam, bounds);
-    const dayCache = this._recordingsDayCache();
-    if (dayCache.hasRecordings(key)) {
-      return dayCache.getRecordings(key) || [];
-    }
-
-    const requestCache = this._recordingsRequestCache();
-    if (requestCache.has(key)) {
-      const request = requestCache.get(key);
-      const progressiveState = this._progressiveRequestStates.get(key);
-      if (!progressiveState || typeof onProgress !== "function") {
-        return await request;
-      }
-      progressiveState.listeners.add(onProgress);
-      try {
-        for (const progress of progressiveState.completed) {
-          onProgress(progressiveState.recordings, progress);
-        }
-        return await request;
-      } finally {
-        progressiveState.listeners.delete(onProgress);
-      }
-    }
-
-    const chunks = buildRecordingsDayFetchChunks({
+    const recordings = await this.fetchRecordingsInBounds(
       bounds,
-      before,
-      chunkSeconds,
-      newestChunkSeconds,
-    });
-    const progressiveState = {
-      completed: [],
-      listeners: new Set(
-        typeof onProgress === "function" ? [onProgress] : [],
-      ),
-      recordings: [],
-    };
-    const publishProgress = (recordings, progress) => {
-      progressiveState.recordings = recordings;
-      progressiveState.completed.push(progress);
-      for (const listener of progressiveState.listeners) {
-        try {
-          listener(recordings, progress);
-        } catch (_) {}
-      }
-    };
-    const request = (async () => {
-      let accumulated = [];
-      let completedChunks = 0;
-      for (const [index, chunk] of chunks.entries()) {
-        let response;
-        try {
-          response = await this._host._ws({
-            type: "frigate/recordings/get",
-            instance_id: clientId,
-            camera: cam,
-            after: Math.max(0, chunk.start),
-            before: chunk.end,
-          });
-        } catch (error) {
-          if (!completedChunks) throw error;
-          continue;
-        }
-        accumulated = mergeRecordingDayChunks(accumulated, response);
-        completedChunks += 1;
-        const complete =
-          index === chunks.length - 1 && completedChunks === chunks.length;
-        if (complete) {
-          dayCache.setRecordings(key, accumulated, {
-            fetchedAt: Date.now(),
-          });
-        }
-        publishProgress(accumulated, {
-          chunk,
-          completedChunks,
-          totalChunks: chunks.length,
-          complete,
-        });
-      }
-
-      if (!chunks.length) {
-        dayCache.setRecordings(key, [], { fetchedAt: Date.now() });
-        publishProgress([], {
-          chunk: null,
-          completedChunks: 0,
-          totalChunks: 0,
-          complete: true,
-        });
-      }
-      return accumulated;
-    })();
-    requestCache.set(key, request);
-    this._progressiveRequestStates.set(key, progressiveState);
-    try {
-      return await request;
-    } finally {
-      if (requestCache.get(key) === request) requestCache.delete(key);
-      if (this._progressiveRequestStates.get(key) === progressiveState) {
-        this._progressiveRequestStates.delete(key);
-      }
+      clientId,
+      cam,
+      { before },
+    );
+    if (typeof onProgress === "function") {
+      const requestedBefore = Number(before);
+      const end =
+        Number.isFinite(requestedBefore) && requestedBefore > bounds.start
+          ? Math.min(bounds.end, Math.floor(requestedBefore))
+          : bounds.end;
+      onProgress(recordings, {
+        chunk: { start: bounds.start, end },
+        completedChunks: 1,
+        totalChunks: 1,
+        complete: true,
+      });
     }
+    return recordings;
   }
 
   async hasRecordingsInBounds(bounds, clientId, cam) {
