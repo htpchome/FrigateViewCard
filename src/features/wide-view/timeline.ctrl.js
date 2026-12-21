@@ -1,3 +1,4 @@
+import { loadBrowseThumbnails } from "../browse/thumbnail.tmpl.js";
 import {
   buildWideTimelineEntries,
   buildWideTimelineLayout,
@@ -608,6 +609,8 @@ export class WideViewTimelineController {
         })
       : buildWideTimelineEmptyMarkup({ loading: this._deps.isLoading() });
     applyLocalizedText(content, this._host._localization?.t);
+    const resolver = this._host._frigateMediaResolverController;
+    loadBrowseThumbnails(content, resolver?.signEventThumbnailPath);
     this._lastLayout = layout;
     this._clockOffsetSeconds = 0;
     this._lastViewportHeight = viewportHeight;

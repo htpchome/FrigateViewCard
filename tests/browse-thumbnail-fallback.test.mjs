@@ -3,93 +3,82 @@ import assert from "node:assert/strict";
 
 import {
   buildBrowseThumbnailImageMarkup,
+  loadBrowseThumbnails,
   syncPreservedBrowseThumbnail,
 } from "../src/features/browse/thumbnail.tmpl.js";
 
-const createImage = (attributes = {}, { display = "" } = {}) => {
-  const values = new Map(Object.entries(attributes));
+const primary = "/event/thumbnail.jpg";
+const fallback = "/review/front/review_thumbnail.webp";
+const createImage = (fallbackSrc = "", { display = "" } = {}) => {
+  const attributes = new Map([["data-thumb-primary-src", primary]]);
+  if (fallbackSrc) attributes.set("data-thumb-fallback-src", fallbackSrc);
   const image = {
-    dataset: { thumbId: values.get("data-thumb-id") || "" },
+    isConnected: true,
+    dataset: { thumbId: "event-1" },
     style: { display },
-    nextElementSibling: { style: { display: display === "none" ? "flex" : "none" } },
-    getAttribute: (name) => values.get(name) ?? null,
-    setAttribute: (name, value) => {
-      values.set(name, String(value));
-      if (name === "data-thumb-id") image.dataset.thumbId = String(value);
+    nextElementSibling: {
+      classList: { contains: (name) => name === "tph" },
+      style: { display: display === "none" ? "flex" : "none" },
     },
-    removeAttribute: (name) => values.delete(name),
+    getAttribute: (name) => attributes.get(name) ?? null,
+    setAttribute: (name, value) => attributes.set(name, value),
+    removeAttribute: (name) => attributes.delete(name),
+    addEventListener: (event, listener) => {
+      assert.equal(event, "error");
+      image.onError = listener;
+    },
   };
   return image;
 };
 
-test("browse thumbnail markup falls back from an event image to its review image", () => {
+test("thumbnail markup defers both media requests until the URLs can be signed", () => {
   const html = buildBrowseThumbnailImageMarkup({
-    src: "/event/thumbnail.jpg?a=1&b=2",
-    fallbackSrc: "/review/front/review_thumbnail.webp",
+    src: `${primary}?a=1&b=2`,
+    fallbackSrc: fallback,
     thumbId: "event-1",
   });
-
-  assert.match(html, /src="\/event\/thumbnail\.jpg\?a=1&amp;b=2"/);
+  assert.doesNotMatch(html, /\ssrc=/);
   assert.match(html, /data-thumb-primary-src="\/event\/thumbnail\.jpg\?a=1&amp;b=2"/);
   assert.match(html, /data-thumb-fallback-src="\/review\/front\/review_thumbnail\.webp"/);
-  assert.match(html, /data-thumb-fallback-attempted/);
-  assert.doesNotMatch(
-    buildBrowseThumbnailImageMarkup({ src: "/event/thumbnail.jpg" }),
-    / data-thumb-fallback-src="/,
-  );
 });
 
-test("a preserved failed event thumbnail starts a newly available review fallback", () => {
-  const current = createImage(
-    {
-      src: "/event/thumbnail.jpg",
-      "data-thumb-primary-src": "/event/thumbnail.jpg",
-      "data-thumb-id": "event-1",
-    },
-    { display: "none" },
-  );
-  const next = createImage({
-    src: "/event/thumbnail.jpg",
-    "data-thumb-primary-src": "/event/thumbnail.jpg",
-    "data-thumb-id": "event-1",
-    "data-thumb-fallback-src": "/review/front/review_thumbnail.webp",
-  });
-
-  assert.equal(syncPreservedBrowseThumbnail(current, next), true);
-  assert.equal(
-    current.getAttribute("src"),
-    "/review/front/review_thumbnail.webp",
-  );
-  assert.equal(current.getAttribute("data-thumb-fallback-attempted"), "1");
-  assert.equal(current.style.display, "");
-  assert.equal(current.nextElementSibling.style.display, "none");
-});
-
-test("an already failed review fallback is preserved without retrying", () => {
-  const attributes = {
-    src: "/review/front/review_thumbnail.webp",
-    "data-thumb-primary-src": "/event/thumbnail.jpg",
-    "data-thumb-id": "event-1",
-    "data-thumb-fallback-src": "/review/front/review_thumbnail.webp",
-    "data-thumb-fallback-attempted": "1",
+test("thumbnail loading signs the primary and its fallback and preserves a failed result", async () => {
+  const image = createImage(fallback);
+  const root = { querySelectorAll: () => [image] };
+  const signedPaths = [];
+  const signer = async (path) => {
+    signedPaths.push(path);
+    return `${path}?authSig=test`;
   };
-  const current = createImage(attributes, { display: "none" });
-  const next = createImage({
-    ...attributes,
-    src: "/event/thumbnail.jpg",
-    "data-thumb-fallback-attempted": undefined,
-  });
 
-  assert.equal(syncPreservedBrowseThumbnail(current, next), true);
-  assert.equal(
-    current.getAttribute("src"),
-    "/review/front/review_thumbnail.webp",
-  );
-  assert.equal(current.style.display, "none");
-  assert.equal(current.nextElementSibling.style.display, "flex");
-  assert.equal(
-    next.nextElementSibling.style.display,
-    "flex",
-    "the visible placeholder must transfer to the new row before the image is moved",
-  );
+  loadBrowseThumbnails(root, signer);
+  await Promise.resolve();
+  assert.equal(image.src, `${primary}?authSig=test`);
+  image.onError();
+  await Promise.resolve();
+  assert.equal(image.src, `${fallback}?authSig=test`);
+  image.onError();
+  const next = createImage(fallback);
+  assert.equal(syncPreservedBrowseThumbnail(image, next), true);
+  loadBrowseThumbnails(root, signer);
+  assert.deepEqual(signedPaths, [primary, fallback]);
+  assert.equal(image.style.display, "none");
+  assert.equal(next.nextElementSibling.style.display, "flex");
+});
+
+test("a preserved failed thumbnail signs a newly available review fallback", async () => {
+  const image = createImage();
+  const root = { querySelectorAll: () => [image] };
+  const signer = async (path) => path === primary ? "" : `${path}?authSig=test`;
+
+  loadBrowseThumbnails(root, signer);
+  await Promise.resolve();
+  assert.equal(image.src, undefined);
+  assert.equal(image.style.display, "none");
+
+  assert.equal(syncPreservedBrowseThumbnail(image, createImage(fallback)), true);
+  loadBrowseThumbnails(root, signer);
+  await Promise.resolve();
+  assert.equal(image.src, `${fallback}?authSig=test`);
+  assert.equal(image.style.display, "");
 });

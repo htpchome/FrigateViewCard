@@ -22,6 +22,9 @@ export const buildFrigateReviewThumbnailPath = ({
   return `/api/frigate/${encodePathPart(clientId)}/notifications/${encodePathPart(reviewId)}/${encodePathPart(camera)}/review_thumbnail.webp`;
 };
 
+export const buildFrigateEventVodPath = ({ clientId, eventId, file }) =>
+  `/api/frigate/${encodePathPart(clientId)}/vod/event/${encodePathPart(eventId)}/${encodePathPart(file)}`;
+
 export const buildFrigateEventDownloadPlan = ({
   clientId = "",
   camera = "",

@@ -1,6 +1,7 @@
 import { cap } from "../../helpers.js";
 import { CleanupController } from "../../shared/cleanup.js";
 import { escapeHtml, escapeHtmlAttribute } from "../../shared/html.js";
+import { buildBrowseThumbnailImageMarkup, loadBrowseThumbnails } from "../browse/thumbnail.tmpl.js";
 import { applyLocalizedText } from "../localization/localized-dom.js";
 import {
   CARD_VIEW_MEDIA_DRAWER_ORDER,
@@ -95,7 +96,7 @@ export const buildCardViewMediaDrawerItemMarkup = ({
     <button class="card-view-media-drawer-item" type="button" data-card-view-media-event="${escapeHtmlAttribute(eventId)}" data-card-view-media-type="${popupMediaType}" title="${escapeHtmlAttribute(title)}">
       <span class="card-view-media-drawer-thumbnail">
         <span class="card-view-media-drawer-placeholder" aria-hidden="true">${placeholderIcon}</span>
-        <img src="${escapeHtmlAttribute(thumbnailUrl)}" alt="" loading="lazy" decoding="async" data-card-view-media-thumbnail>
+        ${buildBrowseThumbnailImageMarkup({ src: thumbnailUrl, thumbId: eventId, drawer: true })}
       </span>
       <span class="card-view-media-drawer-meta"><span${labelKey ? ` data-fvc-i18n="${labelKey}"` : ""}>${escapeHtml(label)}</span><span>${escapeHtml(time)}</span></span>
     </button>
@@ -176,6 +177,7 @@ export class CardViewMediaDrawerController {
     isEventsLoading = () => false,
     isRecordingsLoading = () => false,
     mediaUrl = () => "",
+    signThumbnailPath,
     formatDateTime = () => "",
     formatTime = () => "",
     t,
@@ -202,6 +204,7 @@ export class CardViewMediaDrawerController {
     this._isEventsLoading = isEventsLoading;
     this._isRecordingsLoading = isRecordingsLoading;
     this._mediaUrl = mediaUrl;
+    this._signThumbnailPath = signThumbnailPath;
     this._formatDateTime = formatDateTime;
     this._formatTime = formatTime;
     this._t = t;
@@ -392,13 +395,7 @@ export class CardViewMediaDrawerController {
         : `<div class="card-view-media-drawer-empty" data-fvc-i18n="${emptyKey}">${isLoading ? `Loading ${DRAWER_LABELS[drawerType].toLowerCase()}…` : `No ${DRAWER_LABELS[drawerType].toLowerCase()} available`}</div>`;
       applyLocalizedText(scroller, this._t);
       scroller.scrollTop = previousScrollTop;
-      for (const image of scroller.querySelectorAll?.(
-        "[data-card-view-media-thumbnail]",
-      ) || []) {
-        image.addEventListener?.("error", () => {
-          image.hidden = true;
-        }, { once: true });
-      }
+      loadBrowseThumbnails(scroller, this._signThumbnailPath);
       this._contentKey = contentKey;
       this._popupMediaType = popupMediaType;
     }
@@ -553,6 +550,7 @@ export class CardViewMediaDrawerController {
         scroller.replaceChildren();
       } else if (scroller.innerHTML) {
         scroller.innerHTML = "";
+        loadBrowseThumbnails(scroller, this._signThumbnailPath);
       }
     }
     this._contentKey = "";

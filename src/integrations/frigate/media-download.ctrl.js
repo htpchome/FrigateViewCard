@@ -9,6 +9,7 @@ export class FrigateMediaDownloadController {
   constructor({
     getContext,
     signPath = async (path) => path,
+    signEventPath = signPath,
     formatTime = () => "",
     download = triggerBrowserDownload,
     findEventById = () => null,
@@ -17,6 +18,7 @@ export class FrigateMediaDownloadController {
   } = {}) {
     this._getContext = getContext;
     this._signPath = signPath;
+    this._signEventPath = signEventPath;
     this._formatTime = formatTime;
     this._download = download;
     this._findEventById = findEventById;
@@ -61,8 +63,10 @@ export class FrigateMediaDownloadController {
       eventId,
       file,
     });
-    this._download(plan);
-    return plan;
+    const url = await this._signEventPath(plan.url);
+    const signedPlan = { ...plan, url };
+    if (url) this._download(signedPlan);
+    return signedPlan;
   }
 
   async downloadRecording(start, end, context = null) {

@@ -1,5 +1,6 @@
 import { flattenCameraMembers } from "../../features/camera-groups/model.js";
 import {
+  buildFrigateEventVodPath,
   buildFrigateNotificationMediaPath,
   buildFrigateReviewThumbnailPath,
 } from "./url.js";
@@ -63,6 +64,27 @@ export class FrigateMediaResolverController {
       camera: targetCamera,
     });
   }
+
+  eventClipPath(id, file, cameraName) {
+    if (file !== "master.m3u8") {
+      return this.notificationMediaPathForCamera(id, file, cameraName);
+    }
+    // The VOD proxy supports authenticated playlists and their segments.
+    const context = this.contextForCameraName(cameraName) || this._host._cc();
+    return buildFrigateEventVodPath({
+      clientId: context?.clientId,
+      eventId: id,
+      file,
+    });
+  }
+
+  async signEventMediaPath(path, expires = 3600) {
+    if (!path) return "";
+    const signed = await this._host._signed(path, expires);
+    return signed && signed !== path ? signed : "";
+  }
+
+  signEventThumbnailPath = (path) => this.signEventMediaPath(path, 300);
 
   async receiverPlaybackSource(context = {}) {
     const media = buildFrigateReceiverMediaPath(context);

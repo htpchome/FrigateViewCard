@@ -82,7 +82,7 @@ test("Frigate recording download plans normalize and cap the range", () => {
   );
 });
 
-test("Frigate download controller signs recordings and dispatches plans", async () => {
+test("Frigate download controller signs event media and recordings", async () => {
   const downloads = [];
   const signedPaths = [];
   const controller = new FrigateMediaDownloadController({
@@ -99,17 +99,18 @@ test("Frigate download controller signs recordings and dispatches plans", async 
   const recordingPlan = await controller.downloadRecording(100, 160);
 
   assert.deepEqual(eventPlan, {
-    url: "/api/frigate/frigate/notifications/event-1/clip.mp4?download=true",
+    url: "/api/frigate/frigate/notifications/event-1/clip.mp4?download=true&authSig=abc",
     filename: "front_door_event-1_clip.mp4",
   });
   assert.deepEqual(signedPaths, [
+    "/api/frigate/frigate/notifications/event-1/clip.mp4?download=true",
     "/api/frigate/frigate/recording/front_door/start/100/end/160?download=true",
   ]);
   assert.equal(recordingPlan.url.endsWith("&authSig=abc"), true);
   assert.deepEqual(downloads, [
     eventPlan,
     {
-      url: `${signedPaths[0]}&authSig=abc`,
+      url: `${signedPaths[1]}&authSig=abc`,
       filename: "front_door_8-44 pm.mp4",
     },
   ]);

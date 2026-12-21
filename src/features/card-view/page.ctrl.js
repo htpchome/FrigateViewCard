@@ -185,6 +185,8 @@ export class CardViewPageController {
       isRecordingsLoading: () => this._recordingsLoading,
       mediaUrl: (id, file, camera = "") =>
         this._host._mediaForCamera?.(id, file, camera) || "",
+      signThumbnailPath:
+        this._host._frigateMediaResolverController?.signEventThumbnailPath,
       formatDateTime: (timestamp) =>
         this._host._dateTimeLabel?.(timestamp) || "",
       formatTime: (timestamp) => this._host._time?.(timestamp) || "",

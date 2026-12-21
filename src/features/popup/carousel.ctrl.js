@@ -1,5 +1,6 @@
 import { cap } from "../../helpers.js";
 import { ICONS } from "../../icons.js";
+import { buildBrowseThumbnailImageMarkup, loadBrowseThumbnails } from "../browse/thumbnail.tmpl.js";
 import {
   buildPopupCarouselContentKey,
   buildPopupCarouselContentPlan,
@@ -20,6 +21,7 @@ export class PopupCarouselController {
     findEventById = () => null,
     resolveReviewSourceEvent = null,
     mediaUrl = () => "",
+    signThumbnailPath,
     formatDateTime = () => "",
     formatTime = () => "",
     isTouchUi = () => false,
@@ -38,6 +40,7 @@ export class PopupCarouselController {
     this._findEventById = findEventById;
     this._resolveReviewSourceEvent = resolveReviewSourceEvent;
     this._mediaUrl = mediaUrl;
+    this._signThumbnailPath = signThumbnailPath;
     this._formatDateTime = formatDateTime;
     this._formatTime = formatTime;
     this._isTouchUi = isTouchUi;
@@ -108,6 +111,7 @@ export class PopupCarouselController {
     if (!reuseContent) {
       this.dispose();
       row.innerHTML = contentPlan.html;
+      loadBrowseThumbnails(row, this._signThumbnailPath);
       row.scrollLeft = 0;
       this._contentRow = row;
       this._contentKey = contentKey;
@@ -149,6 +153,7 @@ export class PopupCarouselController {
       row.onscroll = null;
       row.onclick = null;
       row.innerHTML = "";
+      loadBrowseThumbnails(row, this._signThumbnailPath);
     }
     this._contentRow = null;
     this._contentKey = "";
@@ -242,7 +247,10 @@ export class PopupCarouselController {
 
   _eventMarkup(event, activeId = "") {
     if (!event?.id) return "";
-    const thumbnail = `<img src="${this._mediaUrl(event.id, "thumbnail.jpg", event.camera || "")}" loading="lazy" data-thumb-id="${event.id}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><div class="tph" style="display:none">${ICONS.person}</div>`;
+    const thumbnail = `${buildBrowseThumbnailImageMarkup({
+      src: this._mediaUrl(event.id, "thumbnail.jpg", event.camera || ""),
+      thumbId: event.id,
+    })}<div class="tph" style="display:none">${ICONS.person}</div>`;
     return buildPopupCarouselItemMarkup({
       event,
       activeId,

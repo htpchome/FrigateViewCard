@@ -282,6 +282,7 @@ export class PopupMediaLoaderController {
     infoOpts,
     onMediaError = null,
     transientNotice = null,
+    snapshotPath = "",
   }) {
     const compact = infoOpts?.compact === true;
     const presentation = infoOpts?.presentation || "";
@@ -348,6 +349,11 @@ export class PopupMediaLoaderController {
       displayedMedia.addEventListener?.("error", guardedMediaError, {
         once: true,
       });
+    }
+    if (snapshot && snapshotPath) {
+      void this._setSnapshotSource(
+        snapshot, snapshotPath, token, guardedMediaError,
+      );
     }
     this._lifecycleController?.setMediaCleanup?.(() => {
       viewResize?.controller?.dispose?.();
@@ -453,6 +459,7 @@ export class PopupMediaLoaderController {
 
   buildPopupClipSrc(id, file, camera = "") {
     return (
+      this._host._frigateMediaResolverController?.eventClipPath(id, file, camera) ||
       this._host._mediaForCamera?.(id, file, camera) ||
       this._host._media(id, file)
     );
@@ -466,6 +473,19 @@ export class PopupMediaLoaderController {
         event?.camera,
       ) || this._host._media(event?.id, "snapshot.jpg")
     );
+  }
+
+  _resolveEventMediaSource(path) {
+    return (
+      this._host._frigateMediaResolverController?.signEventMediaPath(path) ?? path
+    );
+  }
+
+  async _setSnapshotSource(snapshot, path, token, onError) {
+    const source = await this._resolveEventMediaSource(path);
+    if (!this._isPlaybackTokenCurrent(token)) return;
+    if (source) snapshot.src = source;
+    else onError?.();
   }
 
   _resolveEventRecordingRange(event, opts = {}) {
@@ -520,11 +540,18 @@ export class PopupMediaLoaderController {
         this._deps.isSafari() && this._deps.supportsNativeHls(),
       includeLookupInfo,
     });
-    const src = this.buildPopupClipSrc(
+    const requestToken = this._nextPlaybackToken();
+    const path = this.buildPopupClipSrc(
       id,
       renderPlan.mediaFile,
       event?.camera || opts.camera,
     );
+    const src = await this._resolveEventMediaSource(path);
+    if (!this._isPlaybackTokenCurrent(requestToken)) return false;
+    if (!src) {
+      this.showUnavailableClipFallback(fallbackEvent, directClipOpts);
+      return false;
+    }
     const video = this.buildPopupVideo(
       isM3u8Url(src) ? undefined : src,
     );
@@ -581,7 +608,8 @@ export class PopupMediaLoaderController {
     const renderPlan = buildPopupSnapshotRenderPlan({ event, opts });
     this.renderPopupMedia({
       playingId: renderPlan.playingId,
-      html: `<img class="snap" src="${this.buildPopupSnapshotSrc(event)}">`,
+      html: '<img class="snap">',
+      snapshotPath: this.buildPopupSnapshotSrc(event),
       mediaType: renderPlan.mediaType,
       infoEvent: renderPlan.infoEvent,
       infoOpts: renderPlan.infoOpts,
@@ -606,11 +634,12 @@ export class PopupMediaLoaderController {
     this.renderPopupMedia({
       playingId: event.id,
       html: `
-        <img class="snap" src="${this.buildPopupSnapshotSrc(event)}">
+        <img class="snap">
         <div class="popup-media-fallback-notice" role="status" aria-live="polite">
           <strong data-fvc-i18n="runtime.popup.clipUnavailable">Clip unavailable</strong>
           <span data-fvc-i18n="runtime.popup.clipFallbackDetail">Showing the event snapshot. Frigate reported a clip for this event, but playback could not be loaded.</span>
         </div>`,
+      snapshotPath: this.buildPopupSnapshotSrc(event),
       mediaType,
       infoEvent: event,
       infoOpts: {

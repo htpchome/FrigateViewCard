@@ -8,6 +8,7 @@ import {
   resolvePopupMediaSizing,
 } from "../src/features/popup/media-loader.ctrl.js";
 import { POPUP_MEDIA_PLAYBACK_WINDOW } from "../src/features/popup/media.js";
+import { FrigateMediaResolverController } from "../src/integrations/frigate/media-resolver.ctrl.js";
 
 test("popup media sizing caps ultra-tall initial viewports at 4:3", () => {
   assert.deepEqual(
@@ -113,7 +114,7 @@ test("popup video remains in one loading state until playable", () => {
   assert.equal(listeners.size, 0);
 });
 
-test("showClipById routes iOS HLS clips through the shared source loader", async () => {
+test("showClipById routes signed iOS event VOD through the shared source loader", async () => {
   const host = {
     _findEventById: (id) => ({
       id,
@@ -122,8 +123,10 @@ test("showClipById routes iOS HLS clips through the shared source loader", async
       start_time: 10,
       end_time: 13,
     }),
-    _media: (id, file) => `/media/${id}/${file}`,
+    _cc: () => ({ clientId: "fixture" }),
+    _signed: async (path) => `${path}?authSig=test`,
   };
+  host._frigateMediaResolverController = new FrigateMediaResolverController(host);
   const controller = new PopupMediaLoaderController(host, {
     isIOS: true,
     isEventPrePostRollEnabled: () => false,
@@ -146,10 +149,7 @@ test("showClipById routes iOS HLS clips through the shared source loader", async
   assert.equal(rendered.playingId, "event-1");
   assert.equal(rendered.mediaType, "alert");
   assert.equal(rendered.infoEvent.id, "event-1");
-  assert.equal(
-    sourceAttempt.src.includes("/media/event-1/master.m3u8"),
-    true,
-  );
+  assert.equal(sourceAttempt.src, "/api/frigate/fixture/vod/event/event-1/master.m3u8?authSig=test");
   assert.equal(rendered.mediaElement.options.src, undefined);
   assert.equal(sourceAttempt.video, rendered.mediaElement);
   assert.equal(sourceAttempt.options.hlsCtorPromise instanceof Promise, true);
@@ -157,6 +157,32 @@ test("showClipById routes iOS HLS clips through the shared source loader", async
   assert.equal(rendered.mediaElement.options.preload, "auto");
   assert.equal(rendered.mediaElement.options.allowRemotePlayback, true);
   assert.equal(rendered.onMediaError, null);
+});
+
+test("selecting a new direct clip ignores a signature for the previous clip", async () => {
+  const pending = new Map();
+  const host = {
+    _cc: () => ({ clientId: "fixture" }),
+    _signed: (path) => new Promise((resolve) => pending.set(path, resolve)),
+  };
+  host._frigateMediaResolverController = new FrigateMediaResolverController(host);
+  const controller = new PopupMediaLoaderController(host, {
+    isIOS: false,
+    buildVideoOptionsForView: (_view, options) => options,
+    createVideoElement: (options) => ({ options }),
+  });
+  const rendered = [];
+  controller.renderPopupMedia = ({ playingId }) => rendered.push(playingId);
+
+  const first = controller.showClip({ id: "first", camera: "front" });
+  const second = controller.showClip({ id: "second", camera: "front" });
+  const firstPath = "/api/frigate/fixture/notifications/first/clip.mp4";
+  const secondPath = "/api/frigate/fixture/notifications/second/clip.mp4";
+  pending.get(secondPath)(`${secondPath}?authSig=test`);
+  assert.equal(await second, true);
+  pending.get(firstPath)(`${firstPath}?authSig=test`);
+  assert.equal(await first, false);
+  assert.deepEqual(rendered, ["second"]);
 });
 
 for (const method of ["showClip", "showClipById"]) {
@@ -339,7 +365,7 @@ test("event playback uses a containing recording boundary without changing its v
   });
 });
 
-test("unavailable event clips fall back to snapshots and then clear messaging", () => {
+test("unavailable event clips fall back to snapshots and then clear messaging", async () => {
   const event = {
     id: "event-1",
     camera: "front_door",
@@ -360,7 +386,7 @@ test("unavailable event clips fall back to snapshots and then clear messaging", 
   const renders = [];
   controller.renderPopupMedia = (payload) => renders.push(payload);
 
-  controller.showClip(event, { mediaType: "alert" });
+  await controller.showClip(event, { mediaType: "alert" });
   renders[0].onMediaError();
 
   assert.equal(renders.length, 2);

@@ -389,6 +389,8 @@ export class FrigateViewCard extends HTMLElement {
     this._frigateMediaDownloadController = new FrigateMediaDownloadController({
       getContext: () => this._cc(),
       signPath: (path) => this._signed(path),
+      signEventPath: (path) =>
+        this._frigateMediaResolverController.signEventMediaPath(path),
       formatTime: (timestamp) => this._time(timestamp),
       findEventById: (id) => this._findEventById(id),
       getContextForEvent: (event) =>
@@ -4216,12 +4218,12 @@ export class FrigateViewCard extends HTMLElement {
       dl,
     );
   }
-  async _signed(path) {
+  async _signed(path, expires = 3600) {
     try {
       const r = await this._hass.callWS({
         type: "auth/sign_path",
         path,
-        expires: 3600,
+        expires,
       });
       return r?.path || path;
     } catch (_) {

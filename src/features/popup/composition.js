@@ -208,6 +208,8 @@ export const createPopupControllers = (
         card._browseCollectionController?.reviewSourceEvent?.(review) || null,
       mediaUrl: (id, file, camera = "") =>
         card._mediaForCamera(id, file, camera),
+      signThumbnailPath:
+        card._frigateMediaResolverController?.signEventThumbnailPath,
       formatDateTime: (timestamp) => card._dateTimeLabel(timestamp),
       formatTime: (timestamp) => card._time(timestamp),
       isTouchUi: () =>

@@ -85,6 +85,18 @@ test("Frigate media resolver builds review thumbnails for the selected camera", 
   assert.equal(controller.reviewThumbnailPath({ id: "review-2" }), "");
 });
 
+test("Frigate media resolver signs the camera-specific event VOD master playlist", async () => {
+  const { controller } = createHarness();
+  const path = controller.eventClipPath("event-1", "master.m3u8", "driveway_frigate");
+  assert.equal(path, "/api/frigate/driveway-client/vod/event/event-1/master.m3u8");
+  assert.equal(await controller.signEventMediaPath(path), `/signed${path}`);
+});
+
+test("Frigate media resolver rejects an unsigned result when signing fails", async () => {
+  const controller = new FrigateMediaResolverController({ _signed: async (path) => path });
+  assert.equal(await controller.signEventThumbnailPath("/api/frigate/image.jpg"), "");
+});
+
 test("Frigate media resolver prepares signed receiver playback sources", async () => {
   const { controller } = createHarness();
 

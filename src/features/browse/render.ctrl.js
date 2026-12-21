@@ -30,7 +30,7 @@ import {
   resolveBrowseRecordingsHeadingLabel,
   shouldShowBrowseStickyDayHeaders,
 } from "./list.tmpl.js";
-import { syncPreservedBrowseThumbnail } from "./thumbnail.tmpl.js";
+import { loadBrowseThumbnails, syncPreservedBrowseThumbnail } from "./thumbnail.tmpl.js";
 
 const cameraName = (camera) => cap(camDisplayName(camera));
 const REVIEW_ROW_MARKUP_CACHE_LIMIT = 512;
@@ -462,9 +462,15 @@ export class BrowseRenderController {
     }
     replaceListMarkupPreservingMedia(list, nextHtml);
     applyLocalizedText(list, this._host._localization?.t);
+    this._loadThumbnails(list);
     this._lastListElement = list;
     this._host._lastRenderedListHtml = nextHtml;
     return true;
+  }
+
+  _loadThumbnails(list) {
+    const resolver = this._host._frigateMediaResolverController;
+    loadBrowseThumbnails(list, resolver?.signEventThumbnailPath);
   }
 
   _renderRecordingsTabList(list) {
@@ -716,6 +722,7 @@ export class BrowseRenderController {
         this._host._renderList?.();
         return;
       }
+      this._loadThumbnails(list);
       state.renderedCount = end;
       if (!isFinal) {
         this._scheduleBrowseProgressiveFrame(appendNextBatch);

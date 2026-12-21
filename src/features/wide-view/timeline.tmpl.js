@@ -2,6 +2,7 @@ import {
   wideTimelineConnectorGeometry,
   wideTimelineStackVisualDepth,
 } from "./timeline.model.js";
+import { buildBrowseThumbnailImageMarkup } from "../browse/thumbnail.tmpl.js";
 import { buildBrowseAiTitleButtonMarkup } from "../browse/ai-description.tmpl.js";
 
 const escapeHtml = (value) =>
@@ -86,13 +87,13 @@ export const buildWideTimelineCardMarkup = ({
       const stackedAlertClass =
         stackedEntry?.kind === "alert" ? " alert" : "";
       const stackedThumbnail = stackedEntry?.thumbnailUrl
-        ? `<img src="${escapeHtml(stackedEntry.thumbnailUrl)}" data-thumb-id="${escapeHtml(stackedEntry.id)}" loading="lazy" decoding="async" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="wide-timeline-underlay-placeholder tph" style="display:none" aria-hidden="true">${icons.person || ""}</span>`
+        ? `${buildBrowseThumbnailImageMarkup({ src: stackedEntry.thumbnailUrl, thumbId: stackedEntry.id })}<span class="wide-timeline-underlay-placeholder tph" style="display:none" aria-hidden="true">${icons.person || ""}</span>`
         : `<span class="wide-timeline-underlay-placeholder tph" aria-hidden="true">${icons.person || ""}</span>`;
       return `<span class="wide-timeline-card-underlay et depth-${index + 1}${stackedAlertClass}" aria-hidden="true">${stackedThumbnail}</span>`;
     },
   ).join("");
   const thumbnail = entry.thumbnailUrl
-    ? `<img src="${escapeHtml(entry.thumbnailUrl)}" data-thumb-id="${escapeHtml(entry.id)}" loading="lazy" decoding="async" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="wide-timeline-card-placeholder tph" style="display:none" aria-hidden="true">${icons.person || ""}</span>`
+    ? `${buildBrowseThumbnailImageMarkup({ src: entry.thumbnailUrl, thumbId: entry.id })}<span class="wide-timeline-card-placeholder tph" style="display:none" aria-hidden="true">${icons.person || ""}</span>`
     : `<span class="wide-timeline-card-placeholder tph" aria-hidden="true">${icons.person || ""}</span>`;
   const timeLabel = formatTime(entry.startTime);
   const clickLabel = `${entry.kind === "alert" ? "Play alert" : entry.hasClip ? "Play clip" : "View snapshot"}: ${entry.label}, ${timeLabel}`;

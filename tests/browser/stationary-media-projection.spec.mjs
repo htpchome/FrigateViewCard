@@ -14,7 +14,14 @@ test.beforeAll(async () => {
   ], { maxBuffer: 8 * 1024 * 1024 });
   const moduleSource = await readFile("src/shared/media/stationary-projection.js");
   server = createServer(async (request, response) => {
-    const pathname = new URL(request.url, "http://localhost").pathname;
+    const url = new URL(request.url, "http://localhost");
+    const { pathname } = url;
+    const expiredEvent = pathname.startsWith("/api/frigate/fixture/notifications/1723000000.0-old/");
+    if (expiredEvent && url.searchParams.get("authSig") !== "signed-event") {
+      response.writeHead(403);
+      response.end();
+      return;
+    }
     if (pathname.startsWith("/src/") || pathname.startsWith("/tests/fixtures/") || pathname.startsWith("/dist/")) {
       try {
         const source = await readFile(`.${pathname}`);
@@ -24,7 +31,7 @@ test.beforeAll(async () => {
     } else if (request.url === "/projection.js") {
       response.writeHead(200, { "content-type": "text/javascript" });
       response.end(moduleSource);
-    } else if (pathname === "/media.mp4") {
+    } else if (pathname === "/media.mp4" || (expiredEvent && pathname.endsWith("/clip.mp4"))) {
       // WebKit requests byte ranges when starting/reopening native media.
       const range = request.headers.range?.match(/^bytes=(\d*)-(\d*)$/);
       const partial = Boolean(range && (range[1] || range[2]));
@@ -40,7 +47,7 @@ test.beforeAll(async () => {
         ...(partial ? { "content-range": `bytes ${start}-${end}/${movie.length}` } : {}),
       });
       response.end(movie.subarray(start, end + 1));
-    } else if (pathname === "/snapshot.svg") {
+    } else if (pathname === "/snapshot.svg" || (expiredEvent && pathname.endsWith(".jpg"))) {
       response.writeHead(200, { "content-type": "image/svg+xml" });
       response.end('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="gray"/></svg>');
     } else {
@@ -50,6 +57,65 @@ test.beforeAll(async () => {
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   baseUrl = `http://127.0.0.1:${server.address().port}`;
+});
+
+test("signed-in card loads expired event thumbnails, snapshots and direct clips", async ({ page, request }) => {
+  const eventPath = "/api/frigate/fixture/notifications/1723000000.0-old/";
+  const unsigned = await request.get(`${baseUrl}${eventPath}thumbnail.jpg`);
+  expect(unsigned.status()).toBe(403);
+
+  const eventMediaRequests = [];
+  page.on("request", (mediaRequest) => {
+    const url = new URL(mediaRequest.url());
+    if (url.pathname.startsWith(eventPath)) eventMediaRequests.push(url);
+  });
+  await page.goto(baseUrl);
+  await page.evaluate(async () => {
+    await import("/dist/frigate-view-card.js");
+    const card = document.createElement("frigate-view-card");
+    document.body.append(card);
+    card.setConfig({ cameras: [{ entity: "camera.front" }] });
+    card._renderShell();
+    card._tab = "clips";
+    card._cc = () => ({ clientId: "fixture", cam: "front" });
+    card._findEventById = () => event;
+    card._isSafari = () => false;
+    card._hass = {
+      callWS: async ({ type, path }) => {
+        if (type !== "auth/sign_path") return {};
+        return { path: `${path}?authSig=signed-event` };
+      },
+    };
+    const event = {
+      id: "1723000000.0-old",
+      camera: "front",
+      label: "person",
+      start_time: 1723000000,
+      end_time: 1723000005,
+      has_clip: true,
+      has_snapshot: true,
+    };
+    card._setListHtmlIfChanged(card.shadowRoot.querySelector("#list"), card._eventCardHTML(event, false));
+  });
+
+  const thumbnail = page.locator("#list img[data-thumb-id]");
+  await expect.poll(() => thumbnail.evaluate((image) => image.naturalWidth)).toBe(160);
+  await page.evaluate(() => {
+    const card = document.querySelector("frigate-view-card");
+    card._popupMediaLoaderController.showSnapshot(card._findEventById());
+  });
+  const snapshot = page.locator("#viewer img.snap");
+  await expect.poll(() => snapshot.evaluate((image) => image.naturalWidth)).toBe(160);
+  await page.evaluate(() => {
+    const card = document.querySelector("frigate-view-card");
+    return card._popupMediaLoaderController.showClipById("1723000000.0-old");
+  });
+  await expect.poll(() => page.locator("#viewer video").evaluate((video) => video.videoWidth)).toBe(160);
+
+  expect(new Set(eventMediaRequests.map((url) => url.pathname.slice(eventPath.length)))).toEqual(
+    new Set(["thumbnail.jpg", "snapshot.jpg", "clip.mp4"]),
+  );
+  expect(eventMediaRequests.every((url) => url.searchParams.get("authSig") === "signed-event")).toBe(true);
 });
 
 test("synthetic media serves valid byte ranges for native playback", async ({ request }) => {
