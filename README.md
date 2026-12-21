@@ -352,7 +352,7 @@ Each item in `cameras` supports:
 | `start_unmuted` | boolean | `false` | Requests audio when this camera starts on a PC or tablet. Some browsers require the site's autoplay setting to allow audio. |
 | `start_unmuted_mobile` | boolean | `false` | Requests audio when this camera starts on a mobile phone. Some browsers require the site's autoplay setting to allow audio. |
 | `alerts_content` | string | `alerts_only` | Qualifying review content. Values: `alerts_only`, `all_reviews`. |
-| `ptz` | boolean or map | disabled | Enables PTZ pan/tilt controls after Frigate reports compatible PTZ support. A map may include `enabled` and `rotation` (`0`, `90`, `180`, or `270`) to remap directional controls for a rotated image. |
+| `ptz` | boolean or map | disabled | Enables PTZ controls after Frigate reports compatible support. A map may include `enabled`, `rotation` (`0`, `90`, `180`, or `270`), and `optical_zoom` (default `false`). |
 | `two_way_talk` | boolean | `false` | Enables the microphone control. Frigate mode requires a detected backchannel; Home Assistant mode requires WebRTC playback and remains an experimental talkback path. On Catalyst, either connection setting follows the Home Assistant requirement. |
 | `group` | map | disabled | Groups this main camera with one `secondary_entity`. `layout` is `side_by_side` or `stacked`. |
 | `linked_entities` | list | disabled | Linked Home Assistant controls. Currently supports one `light.*` entity with an optional `icon`; the same light may be linked to multiple cameras. |
@@ -493,9 +493,9 @@ If Frigate reports a clip that cannot be played, the popup attempts to show the 
 
 ## PTZ and two-way talk
 
-- PTZ is enabled per camera and shown only after Frigate reports compatible pan/tilt capability.
+- PTZ is enabled per camera. The camera editor checks Frigate for pan/tilt and zoom capability.
 - Both live connection modes use the Home Assistant Frigate integration's `frigate.ptz` control service. With `ha_direct`, Home Assistant still owns video playback; PTZ remains an explicit, separate Frigate control path.
-- The main PTZ control uses a circle pad with capability-aware continuous pan/tilt and card-managed display zoom controls.
+- The PTZ circle pad uses digital zoom by default. When Frigate reports zoom support, the camera editor offers **PTZ Optical Zoom**. Enable it to control the camera lens with +/−. Some cameras report support incorrectly. If the buttons do nothing, turn the setting off to restore digital zoom.
 - `ptz.rotation` remaps the visible direction controls without rotating video or changing camera motion timing. At `90`, the visible Up control sends Left, matching a 90-degree rotated image.
 - Camera presets reported by Frigate appear as recall chips beneath the main PTZ pad. A preset named `Home` is identified as Home; the first preset is never assumed to be Home. The card recalls reported presets but does not create or overwrite presets on the camera.
 - Card View uses a compact four-direction PTZ panel in place of its Alerts/Recordings row while PTZ is active.

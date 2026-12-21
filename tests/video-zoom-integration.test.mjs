@@ -201,15 +201,12 @@ test("media zoom is attached through committed main-live and popup lifecycles", 
   );
 });
 
-test("PTZ zoom actions are routed to the existing main-live zoom controller", () => {
+test("PTZ digital zoom uses the existing main-live zoom controller", () => {
   assert.equal(ptzInteractionSource.includes("resolvePtzDisplayZoomPlan"), true);
   assert.equal(
     ptzInteractionSource.includes(
-      "this._liveVideoZoomController?.zoomBy?.(displayZoomPlan.delta)",
-    ) ||
-      ptzInteractionSource.includes(
-        "this._host?._liveVideoZoomController?.zoomBy?.(displayZoomPlan.delta)",
-      ),
+      "this._host?._liveVideoZoomController?.zoomBy?.(plan.delta)",
+    ),
     true,
   );
 });

@@ -129,6 +129,7 @@ const ROOT_EVENT_BINDINGS = Object.freeze([
   ["pointerdown", "_onPointerDown"],
   ["pointerup", "_onPointerUp"],
   ["pointercancel", "_onPointerCancel"],
+  ["lostpointercapture", "_onPointerCancel"],
   ["pointerleave", "_onPointerLeave"],
   ["keydown", "_onKeyDown"],
   ["keyup", "_onKeyUp"],

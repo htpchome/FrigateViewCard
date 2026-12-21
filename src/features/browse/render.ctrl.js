@@ -10,6 +10,7 @@ import {
   syncOlderHintFromScroll,
 } from "../../shared/list-render.js";
 import {
+  canCameraUseOpticalZoom,
   hasCameraPtz,
   hasPtzFocusCapability,
   hasPtzPanTiltCapability,
@@ -180,7 +181,8 @@ export class BrowseRenderController {
     const ptzReady =
       ptzConfigured &&
       (hasPtzPanTiltCapability(ptzInfo) ||
-        hasPtzFocusCapability(ptzInfo));
+        hasPtzFocusCapability(ptzInfo) ||
+        canCameraUseOpticalZoom(camera, ptzInfo));
     return resolveBrowseControlsHeadingLabel({
       cameraName: cameraName(camera),
       ptzReady,

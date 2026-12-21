@@ -845,6 +845,8 @@
       "unmuted": "Unmuted",
       "enablePtz": "Enable PTZ Controls",
       "ptzHelp": "Adds pan and tilt controls when supported.",
+      "opticalZoom": "PTZ Optical Zoom",
+      "opticalZoomHelp": "Uses the camera lens for the PTZ +/− buttons. Some cameras report optical zoom support to Frigate even though they do not have it. If the buttons do nothing, turn this off to use digital zoom.",
       "ptzRotation": "PTZ Control Rotation",
       "ptzRotationHelp": "Rotates directional commands to match the camera image. At 90°, Up sends Left.",
       "enableTwoWayTalk": "Enable Two-Way Talk",

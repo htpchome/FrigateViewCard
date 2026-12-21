@@ -202,6 +202,13 @@ class LazyPtzMotionController {
     );
   }
 
+  stopAction(action, reason) {
+    return (
+      this._featureController.invokeLoaded("motion", "stopAction", action, reason) ||
+      Promise.resolve()
+    );
+  }
+
   dispose() {
     return (
       this._featureController.invokeLoaded("motion", "dispose") ||

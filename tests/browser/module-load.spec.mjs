@@ -2287,6 +2287,94 @@ test("keeps PTZ runtime and circle pad out of startup until Controls opens", asy
   expect(circlePadRequests).toBe(1);
 });
 
+test("camera optical zoom follows Frigate capability and the saved PTZ setting", async ({ page }) => {
+  await page.goto(baseUrl);
+  const state = await page.evaluate(async () => {
+    await import("/frigate-view-card-editor.js");
+    await import("/frigate-view-card.js");
+    const editor = document.createElement("frigate-view-card-editor");
+    document.body.append(editor);
+    editor.setConfig({ cameras: [
+      { entity: "camera.lens", ptz: true },
+      { entity: "camera.fixed", ptz: true },
+    ] });
+    editor.hass = {
+      locale: { language: "en" }, themes: {},
+      states: {
+        "camera.lens": { attributes: { camera_name: "lens", client_id: "fixture" } },
+        "camera.fixed": { attributes: { camera_name: "fixed", client_id: "fixture" } },
+      },
+      callWS: async ({ type, camera }) => type === "frigate/ptz/info"
+        ? { features: camera === "lens" ? ["zoom"] : ["pt"] }
+        : null,
+    };
+    const optical = () => editor.querySelector("#camera-modal-optical-zoom");
+    const row = () => editor.querySelector("#camera-modal-optical-zoom-row");
+    editor._openCameraModal(1);
+    await editor._refreshCameraModalPtzSupport();
+    const unsupportedHidden = row().hidden;
+    editor._closeCameraModal();
+    editor._openCameraModal(0);
+    await editor._refreshCameraModalPtzSupport();
+    const supportedOff = !row().hidden && !optical().disabled && !optical().checked;
+    const help = editor.querySelector("#camera-modal-optical-zoom-help").textContent;
+    optical().checked = true;
+    editor._saveCameraModal();
+    const saved = editor._homeAssistantConfig({ readDom: false });
+    const dirty = editor._hasConfigDraft;
+    editor._openCameraModal(0);
+    await editor._refreshCameraModalPtzSupport();
+    const reopenedOn = optical().checked;
+    optical().checked = false;
+    editor._saveCameraModal();
+    const disabled = editor._homeAssistantConfig({ readDom: false });
+    const reverted = editor._hasConfigDraft === false;
+
+    const card = document.createElement("frigate-view-card");
+    document.body.append(card);
+    card._config = saved;
+    card._tab = "controls";
+    const commands = [];
+    card._hass = { callService: async (...args) => commands.push(args) };
+    card._camCache["camera.lens"] = { ptzInfo: { features: ["zoom"] }, ptzInfoFetched: true };
+    const digitalZoom = [];
+    card._attachMainLiveVideoZoom = () => {};
+    card._liveVideoZoomController = { zoomBy: (delta) => digitalZoom.push(delta) };
+    const list = document.createElement("div");
+    card.shadowRoot.append(list);
+    card._renderListLabel = () => {};
+    card._$ = (selector) => list.querySelector(selector);
+    await card._ptzFeatureController.prepare();
+    card._renderControlsSection(list);
+    await customElements.whenDefined("circle-pad-control-2");
+    const button = list.querySelector("#controls-pad").shadowRoot.querySelector('[data-circle-pad-action="zoom-in"]');
+    button.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 12, pointerType: "touch" }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const pressed = button.classList.contains("is-pressed");
+    button.dispatchEvent(new PointerEvent("pointercancel", { bubbles: true, pointerId: 12, pointerType: "touch" }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const released = !button.classList.contains("is-pressed");
+    card._config = disabled;
+    await card._handleCirclePadPtzEvent({ target: list.querySelector("#controls-pad"), detail: { action: "zoom-out" } }, "press");
+    return { unsupportedHidden, supportedOff, help, dirty, reopenedOn, reverted,
+      saved: saved.cameras[0].ptz, disabled: disabled.cameras[0].ptz,
+      pressed, released, commands: commands.slice(0, 2), digitalZoom };
+  });
+
+  expect(state).toEqual({
+    unsupportedHidden: true, supportedOff: true,
+    help: expect.stringMatching(/Some cameras report optical zoom support.*turn this off to use digital zoom/),
+    dirty: true, reopenedOn: true, reverted: true,
+    saved: { enabled: true, optical_zoom: true }, disabled: { enabled: true },
+    pressed: true, released: true,
+    commands: [
+      ["frigate", "ptz", { action: "zoom", argument: "in" }, { entity_id: "camera.lens" }],
+      ["frigate", "ptz", { action: "stop" }, { entity_id: "camera.lens" }],
+    ],
+    digitalZoom: [-0.2],
+  });
+});
+
 test("keeps PiP dormant on mobile and loads it on first desktop use", async ({
   page,
 }) => {

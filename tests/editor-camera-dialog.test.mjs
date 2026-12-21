@@ -1690,6 +1690,7 @@ test("HA-direct camera PTZ detection uses Frigate capability information", async
   };
   editor._cameraModalEntityValue = () => "camera.driveway";
   editor._cameraModalConnectionTypeValue = () => "ha_direct";
+  editor.querySelector = () => null;
   editor._syncCameraModalPtzVisibility = (state) => states.push(state);
 
   await editor._refreshCameraModalPtzSupport();
@@ -1702,6 +1703,7 @@ test("HA-direct camera PTZ detection uses Frigate capability information", async
     },
   ]);
   assert.equal(states.at(-1).supported, true);
+  assert.equal(states.at(-1).opticalZoomSupported, false);
   assert.equal(states.at(-1).sourceType, "ha_direct");
 });
 

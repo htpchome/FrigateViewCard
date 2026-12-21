@@ -4017,6 +4017,9 @@ export class FrigateViewCard extends HTMLElement {
       this._syncToolbarButtons();
       return;
     }
+    if (prevTab === "controls" && tab !== "controls") {
+      void this._stopPtzMotion?.("controls-tab-closed");
+    }
     this._tab = tab;
     if (tab !== "controls") {
       this._lastNonControlsTab = tab;

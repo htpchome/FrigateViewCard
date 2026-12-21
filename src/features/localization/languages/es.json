@@ -845,6 +845,8 @@
       "unmuted": "Con sonido",
       "enablePtz": "Activar controles PTZ",
       "ptzHelp": "Añade controles de giro e inclinación cuando están disponibles.",
+      "opticalZoom": "Zoom óptico PTZ",
+      "opticalZoomHelp": "Usa el objetivo de la cámara con los botones PTZ +/−. Algunas cámaras indican a Frigate por error que admiten zoom óptico. Si los botones no funcionan, desactiva esta opción para usar el zoom digital.",
       "ptzRotation": "Rotación de los controles PTZ",
       "ptzRotationHelp": "Gira los comandos de dirección para que coincidan con la imagen de la cámara. A 90°, Arriba envía Izquierda.",
       "enableTwoWayTalk": "Activar audio bidireccional",

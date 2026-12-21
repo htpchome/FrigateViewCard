@@ -67,6 +67,20 @@ import {
   DEFAULT_CAMERA_SUSPEND_ACCESS,
 } from "../src/features/live/camera-suspension-policy.js";
 
+test("camera optical zoom round-trips through YAML and editor preview drafts", () => {
+  const enabledPtz = { enabled: true, optical_zoom: true };
+  const config = normalizeCardConfig({ cameras: [
+    { entity: "camera.front", ptz: enabledPtz },
+    { entity: "camera.back", ptz: { enabled: true, optical_zoom: false } },
+  ] });
+  const expected = [enabledPtz, { enabled: true }];
+  const saved = compactEditorConfigForYaml(config);
+  assert.deepEqual(saved.cameras.map(({ ptz }) => ptz), expected);
+  const draft = createEditorPreviewDraft(config);
+  const preview = applyEditorPreviewDraftToCardConfig({ baseConfig: normalizeCardConfig(saved), previewConfig: draft });
+  assert.deepEqual(preview.cameras.map(({ ptz }) => ptz), expected);
+});
+
 const cardSource = fs.readFileSync(
   new URL("../src/card/FrigateViewCard.js", import.meta.url),
   "utf8",

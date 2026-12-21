@@ -70,6 +70,11 @@ export class PtzMotionController {
     return this._deactivateCurrent({ retryStop: true, reason });
   }
 
+  stopAction(action, reason) {
+    if (this._active?.action !== action) return Promise.resolve();
+    return this.stop(reason);
+  }
+
   dispose() {
     if (this._disposed) return Promise.resolve();
     this._disposed = true;

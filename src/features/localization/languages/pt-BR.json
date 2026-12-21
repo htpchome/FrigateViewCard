@@ -351,6 +351,8 @@
       "showAllReviewsHelp": "O Frigate agrupa a atividade em revisões que podem conter alertas, detecções ou ambos. Ative para mostrar todas as revisões na aba Alertas; desative para mostrar apenas alertas.",
       "enablePtz": "Ativar controles PTZ",
       "ptzHelp": "Adiciona controles de rotação e inclinação quando suportados.",
+      "opticalZoom": "Zoom óptico PTZ",
+      "opticalZoomHelp": "Usa a lente da câmera com os botões PTZ +/−. Algumas câmeras informam incorretamente ao Frigate que são compatíveis com zoom óptico. Se os botões não funcionarem, desative esta opção para usar o zoom digital.",
       "ptzRotation": "Rotação dos controles PTZ",
       "ptzRotationHelp": "Gira os comandos direcionais para corresponder à imagem da câmera. A 90°, Cima envia Esquerda.",
       "checkingPtzHa": "Verificando suporte PTZ do Frigate. O Home Assistant continua sendo a conexão ao vivo.",

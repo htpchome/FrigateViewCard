@@ -9,6 +9,8 @@ export const PTZ_HOLD_STRATEGIES = Object.freeze({
   frigateContinuous: "frigate_continuous",
 });
 const PTZ_SINGLE_ACTIONS = Object.freeze({
+  "zoom-in": Object.freeze({ action: "zoom", argument: "in" }),
+  "zoom-out": Object.freeze({ action: "zoom", argument: "out" }),
   "focus-in": Object.freeze({ action: "focus", argument: "in" }),
   "focus-out": Object.freeze({ action: "focus", argument: "out" }),
 });
@@ -42,6 +44,7 @@ export const normalizeCameraPtzConfig = (value) => {
   return {
     enabled: true,
     ...(rotation ? { rotation } : {}),
+    ...(source.optical_zoom === true ? { optical_zoom: true } : {}),
   };
 };
 
@@ -54,6 +57,13 @@ export const hasPtzPanTiltCapability = (ptzInfo) =>
 
 export const hasPtzFocusCapability = (ptzInfo) =>
   Array.isArray(ptzInfo?.features) && ptzInfo.features.includes("focus");
+
+export const hasPtzZoomCapability = (ptzInfo) =>
+  Array.isArray(ptzInfo?.features) && ptzInfo.features.includes("zoom");
+
+export const canCameraUseOpticalZoom = (camera, ptzInfo) =>
+  normalizeCameraPtzConfig(camera?.ptz)?.optical_zoom === true &&
+  hasPtzZoomCapability(ptzInfo);
 
 export const normalizePtzPresetNames = (ptzInfo) => {
   if (!Array.isArray(ptzInfo?.presets)) return [];
@@ -102,8 +112,9 @@ export const isPtzControlsPadEvent = (event) => {
   return Array.isArray(path) && path.some(isControlsPadTarget);
 };
 
-const canUsePtzAction = (action, ptzInfo) => {
+const canUsePtzAction = (camera, action, ptzInfo) => {
   if (PTZ_DIRECTIONS.has(action)) return hasPtzPanTiltCapability(ptzInfo);
+  if (isPtzZoomAction(action)) return canCameraUseOpticalZoom(camera, ptzInfo);
   if (action === "focus-in" || action === "focus-out") {
     return hasPtzFocusCapability(ptzInfo);
   }
@@ -113,24 +124,20 @@ const canUsePtzAction = (action, ptzInfo) => {
 export const isPtzDirectionAction = (action) =>
   PTZ_DIRECTIONS.has(action);
 
-export const resolvePtzHoldPlan = ({ camera, ptzInfo, action }) => {
-  if (
-    !normalizeCameraPtzConfig(camera?.ptz) ||
-    !camera?.entity ||
-    !PTZ_DIRECTIONS.has(action)
-  ) {
-    return null;
-  }
+export const isPtzZoomAction = (action) =>
+  Number.isFinite(PTZ_DISPLAY_ZOOM_DELTAS[action]);
 
-  const features = Array.isArray(ptzInfo?.features) ? ptzInfo.features : [];
-  if (features.includes("pt") || features.includes("pt-r")) {
-    return {
-      strategy: PTZ_HOLD_STRATEGIES.frigateContinuous,
-      repeatIntervalMs: null,
-      requiresStop: true,
-    };
-  }
-  return null;
+export const resolvePtzHoldPlan = ({ camera, ptzInfo, action }) => {
+  if (!hasCameraPtz(camera) || !camera?.entity) return null;
+  const canHold = isPtzZoomAction(action)
+    ? canCameraUseOpticalZoom(camera, ptzInfo)
+    : isPtzDirectionAction(action) && hasPtzPanTiltCapability(ptzInfo);
+  if (!canHold) return null;
+  return {
+    strategy: PTZ_HOLD_STRATEGIES.frigateContinuous,
+    repeatIntervalMs: null,
+    requiresStop: true,
+  };
 };
 
 export const resolvePtzDisplayZoomPlan = ({
@@ -174,7 +181,7 @@ export const resolvePtzServicePlan = ({
     };
   }
 
-  if (!canUsePtzAction(action, ptzInfo)) return null;
+  if (!canUsePtzAction(camera, action, ptzInfo)) return null;
 
   if (eventType === "release") {
     return {

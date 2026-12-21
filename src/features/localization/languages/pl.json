@@ -845,6 +845,8 @@
       "unmuted": "Dźwięk włączony",
       "enablePtz": "Włącz sterowanie PTZ",
       "ptzHelp": "Dodaje sterowanie obrotem i pochyleniem, jeśli kamera je obsługuje.",
+      "opticalZoom": "Zoom optyczny PTZ",
+      "opticalZoomHelp": "Używa obiektywu kamery za pomocą przycisków PTZ +/−. Niektóre kamery błędnie zgłaszają do Frigate obsługę zoomu optycznego. Jeśli przyciski nie działają, wyłącz tę opcję, aby używać zoomu cyfrowego.",
       "ptzRotation": "Obrót sterowania PTZ",
       "ptzRotationHelp": "Obraca polecenia kierunkowe zgodnie z obrazem kamery. Przy 90° przycisk W górę wysyła polecenie W lewo.",
       "enableTwoWayTalk": "Włącz rozmowę dwukierunkową",

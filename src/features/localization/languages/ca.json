@@ -845,6 +845,8 @@
       "unmuted": "Amb so",
       "enablePtz": "Activa els controls PTZ",
       "ptzHelp": "Afegeix controls de panoràmica i inclinació quan la càmera els admet.",
+      "opticalZoom": "Zoom òptic PTZ",
+      "opticalZoomHelp": "Utilitza l’objectiu de la càmera amb els botons PTZ +/−. Algunes càmeres indiquen erròniament a Frigate que admeten zoom òptic. Si els botons no fan res, desactiva aquesta opció per utilitzar el zoom digital.",
       "ptzRotation": "Rotació dels controls PTZ",
       "ptzRotationHelp": "Gira les ordres direccionals perquè coincideixin amb la imatge de la càmera. A 90°, Amunt envia Esquerra.",
       "enableTwoWayTalk": "Activa la comunicació bidireccional",

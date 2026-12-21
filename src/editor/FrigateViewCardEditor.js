@@ -65,6 +65,7 @@ import {
 import {
   hasCameraPtz,
   hasPtzPanTiltCapability,
+  hasPtzZoomCapability,
   normalizeCameraPtzConfig,
   normalizePtzControlRotation,
   PTZ_CONTROL_ROTATIONS,
@@ -1148,7 +1149,10 @@ export class FrigateViewCardEditor extends HTMLElement {
 
   _syncCameraModalPtzVisibility({
     supported = false,
+    panTiltSupported = supported,
+    opticalZoomSupported = false,
     loading = false,
+    capabilityUnavailable = false,
     sourceType = DEFAULT_CAMERA_CONNECTION_TYPE,
     preserveSelection = false,
   } = {}) {
@@ -1157,19 +1161,30 @@ export class FrigateViewCardEditor extends HTMLElement {
     const stateMessage = this.querySelector("#camera-modal-ptz-state");
     const ptzEnabled = this.querySelector("#camera-modal-ptz-enabled");
     const rotationRow = this.querySelector("#camera-modal-ptz-rotation-row");
+    const opticalZoomRow = this.querySelector("#camera-modal-optical-zoom-row");
+    const opticalZoom = this.querySelector("#camera-modal-optical-zoom");
+    const ptzChecked = resolveSwitchChecked(ptzEnabled);
+    const capabilityUnknown = loading || capabilityUnavailable;
 
     if (toggleRow) {
       toggleRow.style.display = supported || loading ? "block" : "none";
     }
     if (ptzEnabled) {
       ptzEnabled.disabled = !supported || loading;
-      ptzEnabled.dataset.supported = supported ? "true" : "false";
-      if (!supported && !loading && !preserveSelection)
+      ptzEnabled.dataset.supported = capabilityUnknown ? "unknown" : String(supported);
+      ptzEnabled.dataset.panTiltSupported = panTiltSupported ? "true" : "false";
+      if (!supported && !capabilityUnknown && !preserveSelection)
         ptzEnabled.checked = false;
     }
     if (rotationRow) {
       rotationRow.hidden =
-        !supported || loading || resolveSwitchChecked(ptzEnabled) !== true;
+        !panTiltSupported || loading || !ptzChecked;
+    }
+    if (opticalZoomRow) opticalZoomRow.hidden = !opticalZoomSupported || loading;
+    if (opticalZoom) {
+      opticalZoom.disabled = !opticalZoomSupported || loading || !ptzChecked;
+      opticalZoom.dataset.supported = capabilityUnknown ? "unknown" : String(opticalZoomSupported);
+      if (!opticalZoomSupported && !capabilityUnknown) opticalZoom.checked = false;
     }
     const isHaDirect =
       normalizeCameraConnectionType(sourceType) === "ha_direct";
@@ -1270,6 +1285,13 @@ export class FrigateViewCardEditor extends HTMLElement {
     const entity = this._cameraModalEntityValue();
     const sourceType = this._cameraModalConnectionTypeValue();
     const normalizedSourceType = normalizeCameraConnectionType(sourceType);
+    const token = (this._cameraModalPtzToken || 0) + 1;
+    this._cameraModalPtzToken = token;
+    const opticalZoom = this.querySelector("#camera-modal-optical-zoom");
+    if (opticalZoom && opticalZoom.dataset.entity !== entity) {
+      opticalZoom.dataset.entity = entity;
+      opticalZoom.checked = false;
+    }
     if (!entity) {
       this._syncCameraModalPtzVisibility({
         supported: false,
@@ -1285,14 +1307,17 @@ export class FrigateViewCardEditor extends HTMLElement {
       sourceType: normalizedSourceType,
       preserveSelection: true,
     });
-    const token = (this._cameraModalPtzToken || 0) + 1;
-    this._cameraModalPtzToken = token;
     const ptzInfo = await this._fetchPtzCapabilityForEntity(entity);
     if (this._cameraModalPtzToken !== token) return;
-    const ptzSupported = hasPtzPanTiltCapability(ptzInfo);
+    const panTiltSupported = hasPtzPanTiltCapability(ptzInfo);
+    const opticalZoomSupported = hasPtzZoomCapability(ptzInfo);
+    const ptzSupported = panTiltSupported || opticalZoomSupported;
     this._syncCameraModalPtzVisibility({
       supported: ptzSupported,
+      panTiltSupported,
+      opticalZoomSupported,
       loading: false,
+      capabilityUnavailable: ptzInfo == null,
       sourceType: normalizedSourceType,
       preserveSelection: ptzSupported,
     });
@@ -2404,6 +2429,11 @@ export class FrigateViewCardEditor extends HTMLElement {
     if (ptzEnabled) {
       ptzEnabled.checked = hasCameraPtz(cam);
     }
+    const opticalZoom = this.querySelector("#camera-modal-optical-zoom");
+    if (opticalZoom) {
+      opticalZoom.dataset.entity = cam?.entity || "";
+      opticalZoom.checked = cam?.ptz?.optical_zoom === true;
+    }
     const ptzRotation = normalizePtzControlRotation(cam?.ptz?.rotation);
     this.querySelectorAll('[name="camera-modal-ptz-rotation"]').forEach(
       (input) => {
@@ -2456,6 +2486,7 @@ export class FrigateViewCardEditor extends HTMLElement {
   _closeCameraModal() {
     const modal = this.querySelector("#camera-modal");
     if (modal) modal.classList.add("hidden");
+    this._cameraModalPtzToken = (this._cameraModalPtzToken || 0) + 1;
     this._editingCamIndex = null;
     this._cameraModalGroupEnabled = false;
     this._cameraModalLightEnabled = false;
@@ -2940,6 +2971,7 @@ export class FrigateViewCardEditor extends HTMLElement {
       "#camera-modal-start-unmuted-mobile",
     );
     const ptzEnabledToggle = this.querySelector("#camera-modal-ptz-enabled");
+    const opticalZoomToggle = this.querySelector("#camera-modal-optical-zoom");
     const twoWayTalkToggle = this.querySelector(
       "#camera-modal-two-way-talk-enabled",
     );
@@ -2950,7 +2982,15 @@ export class FrigateViewCardEditor extends HTMLElement {
     const startUnmuted = resolveSwitchChecked(startUnmutedToggle) === true;
     const startUnmutedMobile =
       resolveSwitchChecked(startUnmutedMobileToggle) === true;
-    const ptzSupported = ptzEnabledToggle?.dataset?.supported === "true";
+    const cur = [...this._getCams()];
+    const savedCamera = cur[this._editingCamIndex];
+    const editingSameCamera = savedCamera?.entity === entity;
+    const ptzDetection = ptzEnabledToggle?.dataset?.supported;
+    const opticalZoomDetection = opticalZoomToggle?.dataset?.supported;
+    const ptzSupported = ptzDetection === "true" ||
+      (ptzDetection === "unknown" && editingSameCamera && hasCameraPtz(savedCamera));
+    const opticalZoomSupported = opticalZoomDetection === "true" ||
+      (opticalZoomDetection === "unknown" && editingSameCamera && savedCamera?.ptz?.optical_zoom === true);
     const ptzEnabled = ptzSupported && resolveSwitchChecked(ptzEnabledToggle);
     const twoWayTalkSupported =
       twoWayTalkToggle?.dataset?.supported === "true";
@@ -2968,6 +3008,7 @@ export class FrigateViewCardEditor extends HTMLElement {
       ? normalizeCameraPtzConfig({
           enabled: true,
           rotation: this._cameraModalPtzRotationValue(),
+          optical_zoom: opticalZoomSupported && resolveSwitchChecked(opticalZoomToggle),
         })
       : null;
     const helper = this.querySelector("#camera-modal-helper");
@@ -2998,7 +3039,6 @@ export class FrigateViewCardEditor extends HTMLElement {
       this._setLocalizedMessage(helper, "editor.cameraModal.differentLightsRequired");
       return;
     }
-    const cur = [...this._getCams()];
     const usedEntities = cur.flatMap((camera, index) =>
       index === this._editingCamIndex ? [] : cameraMemberEntities(camera),
     );
@@ -5116,6 +5156,15 @@ export class FrigateViewCardEditor extends HTMLElement {
               <div class="field-helper" data-fvc-i18n="editor.cameraModal.ptzRotationHelp">Rotates directional commands to match the camera image. At 90°, Up sends Left.</div>
             </div>
             </div>
+            <div id="camera-modal-optical-zoom-row" hidden>
+              <div class="layout-row cam-modal-toggle-row">
+                <div class="cam-modal-toggle-copy">
+                  <span class="cam-modal-label" data-fvc-i18n="editor.cameraModal.opticalZoom">PTZ Optical Zoom</span>
+                  <div class="field-helper" id="camera-modal-optical-zoom-help" data-fvc-i18n="editor.cameraModal.opticalZoomHelp">Uses the camera lens for the PTZ +/− buttons. Some cameras report optical zoom support to Frigate even though they do not have it. If the buttons do nothing, turn this off to use digital zoom.</div>
+                </div>
+                <ha-switch id="camera-modal-optical-zoom" aria-label="PTZ Optical Zoom" data-fvc-i18n-aria-label="editor.cameraModal.opticalZoom" aria-describedby="camera-modal-optical-zoom-help"></ha-switch>
+              </div>
+            </div>
             <div class="field-helper camera-capability-status" id="camera-modal-ptz-state" style="display:none"></div>
           </div>
           <div class="cam-modal-field" id="camera-modal-two-way-talk-toggle-row" style="display:none">
@@ -5508,18 +5557,18 @@ export class FrigateViewCardEditor extends HTMLElement {
         void this._refreshCameraModalLiveStreams();
       },
     );
-    this.querySelector("#camera-modal-ptz-enabled")?.addEventListener(
-      "value-changed",
-      () =>
+    ["value-changed", "change"].forEach((eventName) => {
+      const ptzToggle = this.querySelector("#camera-modal-ptz-enabled");
+      ptzToggle?.addEventListener(eventName, () =>
         this._syncCameraModalPtzVisibility({
-          supported:
-            this.querySelector("#camera-modal-ptz-enabled")?.dataset
-              ?.supported === "true",
+          supported: ptzToggle.dataset.supported === "true",
+          panTiltSupported: ptzToggle.dataset.panTiltSupported === "true",
+          opticalZoomSupported:
+            this.querySelector("#camera-modal-optical-zoom")?.dataset?.supported === "true",
           sourceType: this._cameraModalConnectionTypeValue(),
           loading: false,
         }),
-    );
-    ["value-changed", "change"].forEach((eventName) => {
+      );
       [
         "#camera-modal-start-unmuted",
         "#camera-modal-start-unmuted-mobile",
@@ -5530,17 +5579,6 @@ export class FrigateViewCardEditor extends HTMLElement {
         );
       });
     });
-    this.querySelector("#camera-modal-ptz-enabled")?.addEventListener(
-      "change",
-      () =>
-        this._syncCameraModalPtzVisibility({
-          supported:
-            this.querySelector("#camera-modal-ptz-enabled")?.dataset
-              ?.supported === "true",
-          sourceType: this._cameraModalConnectionTypeValue(),
-          loading: false,
-        }),
-    );
     this.querySelector("#stream_height")?.addEventListener("input", () => {
       this._syncStreamHeightOutput();
     });

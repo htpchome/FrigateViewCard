@@ -3865,7 +3865,7 @@ test("ptz helpers live under the ptz feature owner", () => {
     ptzFeatureSource.includes("export const resolvePtzDisplayZoomPlan"),
     true,
   );
-  assert.equal(ptzFeatureSource.includes("hasPtzZoomCapability"), false);
+  assert.equal(ptzFeatureSource.includes("export const hasPtzZoomCapability"), true);
 });
 
 test("PTZ motion controller composition is feature-owned", () => {

@@ -19,6 +19,27 @@ test("normalizeCameraPtzConfig enables boolean PTZ config", () => {
   assert.deepEqual(normalizeCameraPtzConfig(true), { enabled: true });
 });
 
+test("optical zoom is opt-in and can hold and stop through the Frigate service", () => {
+  const ptzInfo = { features: ["zoom"] };
+  const camera = { entity: "camera.driveway", ptz: { enabled: true, optical_zoom: true } };
+  assert.deepEqual(normalizeCameraPtzConfig({ optical_zoom: false }), { enabled: true });
+  assert.deepEqual(normalizeCameraPtzConfig(camera.ptz), camera.ptz);
+  assert.equal(normalizeCameraPtzConfig({ enabled: false, optical_zoom: true }), null);
+  for (const argument of ["in", "out"]) {
+    const context = { camera, ptzInfo, action: `zoom-${argument}` };
+    assert.equal(resolvePtzHoldPlan(context)?.requiresStop, true);
+    assert.deepEqual(resolvePtzServicePlan({ ...context, eventType: "press" })?.requests, [
+      {
+        type: "home_assistant_service", domain: "frigate", service: "ptz",
+        serviceData: { action: "zoom", argument }, target: { entity_id: camera.entity },
+      },
+    ]);
+    assert.deepEqual(resolvePtzServicePlan({ ...context, eventType: "release" })?.requests[0]?.serviceData, { action: "stop" });
+    assert.equal(resolvePtzServicePlan({ ...context, ptzInfo: { features: ["pt"] }, eventType: "press" }), null);
+    assert.equal(resolvePtzHoldPlan({ ...context, camera: { ...camera, ptz: true } }), null);
+  }
+});
+
 test("normalizeCameraPtzConfig discards legacy motion tuning values", () => {
   assert.deepEqual(
     normalizeCameraPtzConfig({

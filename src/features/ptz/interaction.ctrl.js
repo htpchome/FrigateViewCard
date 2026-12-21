@@ -1,6 +1,8 @@
 import {
+  canCameraUseOpticalZoom,
   isPtzControlsPadEvent,
   isPtzDirectionAction,
+  isPtzZoomAction,
   resolvePtzDisplayZoomPlan,
 } from "./index.js";
 
@@ -26,18 +28,7 @@ export class PtzInteractionController {
   }
 
   async handleAction(action, eventType) {
-    const displayZoomPlan = resolvePtzDisplayZoomPlan({
-      camera: this._host?._activeCam,
-      action,
-      eventType,
-    });
-    if (displayZoomPlan) {
-      if (displayZoomPlan.delta) {
-        this._host?._attachMainLiveVideoZoom?.(this._host?._engine);
-        this._host?._liveVideoZoomController?.zoomBy?.(displayZoomPlan.delta);
-      }
-      return;
-    }
+    if (isPtzZoomAction(action)) return this._handleZoomAction(action, eventType);
 
     if (isPtzDirectionAction(action)) {
       if (eventType === "press") {
@@ -60,6 +51,26 @@ export class PtzInteractionController {
     } catch (error) {
       console.warn("[Frigate] PTZ action failed", { action, eventType }, error);
     }
+  }
+
+  async _handleZoomAction(action, eventType) {
+    const motion = this._host?._ptzMotionController;
+    if (eventType === "release") {
+      await motion?.stopAction?.(action, "control-release");
+      return;
+    }
+    if (eventType !== "press") return;
+
+    const camera = this._host?._activeCam;
+    const ptzInfo = this._host?._ptzCapabilityController?.activeInfo?.();
+    if (canCameraUseOpticalZoom(camera, ptzInfo)) {
+      await motion?.start?.(action);
+      return;
+    }
+    const plan = resolvePtzDisplayZoomPlan({ camera, action, eventType });
+    if (!plan?.delta) return;
+    this._host?._attachMainLiveVideoZoom?.(this._host?._engine);
+    this._host?._liveVideoZoomController?.zoomBy?.(plan.delta);
   }
 
   async handlePreset(presetName, button = null) {

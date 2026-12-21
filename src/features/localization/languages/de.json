@@ -845,6 +845,8 @@
       "unmuted": "Nicht stummgeschaltet",
       "enablePtz": "PTZ-Steuerung aktivieren",
       "ptzHelp": "Fügt Schwenk- und Neigesteuerung hinzu, wenn unterstützt.",
+      "opticalZoom": "Optischer PTZ-Zoom",
+      "opticalZoomHelp": "Verwendet das Kameraobjektiv für die PTZ-Tasten +/−. Manche Kameras melden Frigate fälschlicherweise Unterstützung für optischen Zoom. Wenn die Tasten nichts bewirken, schalte die Option aus, um den digitalen Zoom zu verwenden.",
       "ptzRotation": "Drehung der PTZ-Steuerung",
       "ptzRotationHelp": "Dreht die Richtungsbefehle passend zum Kamerabild. Bei 90° sendet „Oben“ den Befehl „Links“.",
       "enableTwoWayTalk": "Gegensprechen aktivieren",
