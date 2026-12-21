@@ -206,7 +206,7 @@ test("buildPopupClipRenderPlan resolves clip defaults and iOS media file selecti
     }),
     {
       playingId: "abc",
-      mediaFile: "master.m3u8",
+      mediaFile: "index.m3u8",
       mediaType: "clip",
       infoEvent: { id: "abc" },
       infoOpts: { mediaType: "clip" },
@@ -245,8 +245,9 @@ test("buildPopupClipRenderPlan resolves clip defaults and iOS media file selecti
       isSafari: true,
       supportsNativeHls: true,
     }).mediaFile,
-    "master.m3u8",
+    "index.m3u8",
   );
+  assert.equal(buildPopupClipRenderPlan({ isCatalyst: true }).mediaFile, "index.m3u8");
   assert.equal(
     buildPopupClipRenderPlan({
       id: "chromium-event",

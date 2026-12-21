@@ -81,6 +81,7 @@ Use the narrowest check that can falsify the current change.
 ## Repository-Specific Invariants
 
 - Bump `src/constants.js` `VERSION` for every behavioral or structural code change.
-- Preserve iOS media rules: alerts and clips use `master.m3u8`; recordings stay m3u8-only.
+- Preserve iOS media rules. Alerts and clips use the authenticated Frigate VOD
+  media playlist (`index.m3u8`), and recordings stay m3u8-only.
 - Preserve Firefox/WebRTC/MSE startup ordering and fallback behavior unless the task is explicitly about that path.
 - Preserve compatibility wrappers in `FrigateViewCard` when built-output regressions depend on them.

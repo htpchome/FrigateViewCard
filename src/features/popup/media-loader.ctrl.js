@@ -161,6 +161,7 @@ export class PopupMediaLoaderController {
       createVideoElement,
       mountNodeIntoSlot,
       isIOS,
+      isCatalyst: () => host._isCatalyst?.() === true,
       isSafari: () => host._isSafari?.() === true,
       supportsNativeHls: () =>
         host._supportsNativeHlsPlayback?.() === true,
@@ -457,9 +458,9 @@ export class PopupMediaLoaderController {
     );
   }
 
-  buildPopupClipSrc(id, file, camera = "") {
+  buildPopupClipSrc(id, file, camera = "", event = null) {
     return (
-      this._host._frigateMediaResolverController?.eventClipPath(id, file, camera) ||
+      this._host._frigateMediaResolverController?.eventClipPath(id, file, camera, event) ||
       this._host._mediaForCamera?.(id, file, camera) ||
       this._host._media(id, file)
     );
@@ -535,6 +536,7 @@ export class PopupMediaLoaderController {
       opts: directClipOpts,
       infoEvent: event,
       isIos: this._deps.isIOS,
+      isCatalyst: this._deps.isCatalyst(),
       isSafari: this._deps.isSafari(),
       supportsNativeHls:
         this._deps.isSafari() && this._deps.supportsNativeHls(),
@@ -545,7 +547,9 @@ export class PopupMediaLoaderController {
       id,
       renderPlan.mediaFile,
       event?.camera || opts.camera,
+      event,
     );
+    const hlsCtorPromise = isM3u8Url(path) ? this.prepareRecordingPlayback() : null;
     const src = await this._resolveEventMediaSource(path);
     if (!this._isPlaybackTokenCurrent(requestToken)) return false;
     if (!src) {
@@ -579,7 +583,7 @@ export class PopupMediaLoaderController {
 
     const token = Number(this._host?._playSeq);
     const playable = await this.tryRecordingSource(video, src, {
-      hlsCtorPromise: this._getHlsJsCtor(),
+      hlsCtorPromise,
       playbackToken: token,
     });
     if (!this._isPlaybackTokenCurrent(token)) return false;
@@ -738,18 +742,15 @@ export class PopupMediaLoaderController {
     this.clearRecordingTransport();
 
     let HlsCtor = null;
-    if (isHlsSource) {
+    if (isHlsSource && !this._deps.isCatalyst()) {
       try {
         HlsCtor = await (hlsCtorPromise || this._getHlsJsCtor());
       } catch (_) {
         HlsCtor = null;
       }
-      if (
-        playbackToken !== null &&
-        !this._isPlaybackTokenCurrent(playbackToken)
-      ) {
-        return false;
-      }
+    }
+    if (playbackToken !== null && !this._isPlaybackTokenCurrent(playbackToken)) {
+      return false;
     }
     const usesHlsJs = isHlsSource && HlsCtor?.isSupported?.() === true;
 
@@ -1030,7 +1031,7 @@ export class PopupMediaLoaderController {
     const firstSourcePath = sourceAttemptPlan.attempts[0]?.path || "";
     const hlsCtorPromise =
       isM3u8Url(firstSourcePath)
-        ? this._getHlsJsCtor()
+        ? this.prepareRecordingPlayback()
         : null;
     const playbackAlignment = alignmentPromise
       ? await alignmentPromise
@@ -1210,7 +1211,7 @@ export class PopupMediaLoaderController {
   }
 
   prepareRecordingPlayback() {
-    return this._getHlsJsCtor();
+    return this._deps.isCatalyst() ? null : this._getHlsJsCtor();
   }
 
   async _getHlsJsCtor() {

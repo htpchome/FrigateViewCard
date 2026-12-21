@@ -8,6 +8,7 @@ import { execFileSync } from "node:child_process";
 let server;
 let baseUrl;
 let mediaDir;
+const eventVodPath = "/api/frigate/fixture/vod/front/start/1723000000.25/end/1723000016.5/";
 test.beforeAll(async () => {
   mediaDir = await mkdtemp(join(tmpdir(), "fvc-standard-hls-"));
   execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
@@ -15,7 +16,8 @@ test.beforeAll(async () => {
     "-level", "3.0", "-g", "30", "-keyint_min", "30", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
     "-f", "hls", "-hls_time", "2", "-hls_list_size", "0", "-hls_segment_type", "fmp4",
     join(mediaDir, "playlist.m3u8")]);
-  const complete = (await readFile(join(mediaDir, "playlist.m3u8"), "utf8")).replace("#EXT-X-ENDLIST\n", "");
+  const finishedPlaylist = await readFile(join(mediaDir, "playlist.m3u8"), "utf8");
+  const complete = finishedPlaylist.replace("#EXT-X-ENDLIST\n", "");
   const playlist = complete.replace("#EXT-X-TARGETDURATION:2", ["#EXT-X-TARGETDURATION:2",
     "#EXT-X-SERVER-CONTROL:CAN-BLOCK-RELOAD=YES,CAN-SKIP-UNTIL=12,PART-HOLD-BACK=1",
     "#EXT-X-PART-INF:PART-TARGET=0.5"].join("\n")) +
@@ -29,7 +31,34 @@ test.beforeAll(async () => {
       return;
     }
     try {
-      if (url.pathname.startsWith("/src/") || url.pathname.startsWith("/tests/fixtures/")) {
+      if (url.pathname.startsWith(eventVodPath)) {
+        const file = url.pathname.slice(eventVodPath.length);
+        const segment = /^(?:init\.mp4|playlist\d+\.m4s)$/.test(file);
+        const signature = url.searchParams.get("authSig");
+        if (file === "master.m3u8" && signature === "master.m3u8") {
+          response.setHeader("content-type", "application/vnd.apple.mpegurl");
+          response.end('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=500000\nindex.m3u8?authSig=master.m3u8\n');
+        } else if (file === "index.m3u8" && signature === "index.m3u8") {
+          response.setHeader("content-type", "application/vnd.apple.mpegurl");
+          response.end(finishedPlaylist.replace(/init\.mp4|playlist\d+\.m4s/g, (name) => `${name}?authSig=index.m3u8`));
+        } else if (segment && signature === "index.m3u8") {
+          if (file === "playlist0.m4s") await new Promise((resolve) => setTimeout(resolve, 400));
+          const media = await readFile(join(mediaDir, file));
+          const range = request.headers.range?.match(/^bytes=(\d+)-(\d*)$/);
+          const start = range ? Number(range[1]) : 0;
+          const end = range?.[2] ? Math.min(Number(range[2]), media.length - 1) : media.length - 1;
+          response.writeHead(range ? 206 : 200, {
+            "content-type": "video/mp4",
+            "content-length": end - start + 1,
+            "accept-ranges": "bytes",
+            ...(range ? { "content-range": `bytes ${start}-${end}/${media.length}` } : {}),
+          });
+          response.end(media.subarray(start, end + 1));
+        } else {
+          response.writeHead(403);
+          response.end();
+        }
+      } else if (url.pathname.startsWith("/src/") || url.pathname.startsWith("/dist/") || url.pathname.startsWith("/tests/fixtures/")) {
         response.setHeader("content-type", "text/javascript");
         response.end(await readFile(`.${url.pathname}`));
       } else if (url.pathname === "/hls.mjs") {
@@ -53,6 +82,72 @@ test.beforeAll(async () => {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   baseUrl = `http://127.0.0.1:${server.address().port}`;
 });
+
+for (const isCatalyst of [false, true]) {
+  const title = isCatalyst
+    ? "Catalyst hands the signed event media playlist to native HLS without pre-roll"
+    : "iPhone plays the signed event media playlist without pre-roll";
+  test(title, async ({ page, request, browserName }) => {
+    test.skip(isCatalyst && browserName !== "webkit", "Catalyst uses WebKit native HLS");
+    const rejected = await request.get(`${baseUrl}${eventVodPath}index.m3u8?authSig=master.m3u8`);
+    expect(rejected.status()).toBe(403);
+
+    const requests = [];
+    let hlsBundleRequested = false;
+    page.on("request", (mediaRequest) => {
+      const url = new URL(mediaRequest.url());
+      if (url.pathname.startsWith(eventVodPath)) requests.push(url.pathname.slice(eventVodPath.length));
+      if (url.pathname.includes("frigate-view-card-hls-")) hlsBundleRequested = true;
+    });
+    await page.goto(baseUrl);
+    await page.evaluate(async (catalyst) => {
+      await import("/dist/frigate-view-card.js");
+      const card = document.createElement("frigate-view-card");
+      card._isSafari = () => false;
+      card._isCatalyst = () => catalyst;
+      document.body.append(card);
+      card.setConfig({ cameras: [{ entity: "camera.front" }], event_pre_post_roll_enabled: false });
+      card._renderShell();
+      card._cc = () => ({ clientId: "fixture", cam: "front" });
+      card._hass = {
+        callWS: async ({ type, path }) => type === "auth/sign_path"
+          ? { path: `${path}?authSig=${path.split("/").at(-1)}` }
+          : {},
+      };
+      const loader = card._popupMediaLoaderController;
+      loader._deps.isIOS = !catalyst;
+      if (catalyst) {
+        // The Linux WebKit runner lacks Catalyst's system HLS player.
+        const createVideo = loader._deps.createVideoElement;
+        loader._deps.createVideoElement = (options) => {
+          const video = createVideo(options);
+          video.canPlayType = (type) => type === "application/vnd.apple.mpegurl" ? "probably" : "";
+          video.load = () => video.dispatchEvent(new Event("loadedmetadata"));
+          video.play = async () => {};
+          return video;
+        };
+      }
+      return loader.showClip({
+        id: "1723000000.25-event", camera: "front", start_time: 1723000000.25,
+        end_time: 1723000016.5, has_clip: true,
+      }, { mediaType: catalyst ? "clip" : "alert" });
+    }, isCatalyst);
+
+    const video = page.locator("#viewer video");
+    if (isCatalyst) {
+      await expect(video).toHaveAttribute("src", `${eventVodPath}index.m3u8?authSig=index.m3u8`);
+      expect(hlsBundleRequested).toBe(false);
+    } else {
+      await expect.poll(() => video.evaluate((element) => element.currentTime)).toBeGreaterThan(0.2);
+      expect(await page.evaluate(() => Boolean(document.querySelector("frigate-view-card")._popupMediaLoaderController._recordingHls))).toBe(true);
+      expect(hlsBundleRequested).toBe(true);
+      expect(requests).toContain("index.m3u8");
+      expect(requests).toContain("init.mp4");
+      expect(requests).toContain("playlist0.m4s");
+      expect(requests).not.toContain("master.m3u8");
+    }
+  });
+}
 
 for (const failure of ["expired master", "retained master", "unparsed manifest"]) {
   for (const webRtc of [false, true]) {

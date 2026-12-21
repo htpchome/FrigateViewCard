@@ -74,7 +74,9 @@ For architectural rationale and refactor strategy, see `docs/refactor-guidelines
 
 ## Media And Platform Rules
 
-- On iOS, alerts and clips must use the `master.m3u8` playback path.
+- On iOS and Mac Catalyst, alerts and clips use the authenticated Frigate VOD
+  media playlist (`index.m3u8`).
+- Prefer bundled HLS.js for recorded media where supported. Mac Catalyst uses native HLS.
 - On iOS, recordings must use m3u8 recording sources only.
 - Do not introduce MP4 fallback for iOS recordings.
 

@@ -120,8 +120,8 @@ test("showClipById routes signed iOS event VOD through the shared source loader"
       id,
       camera: "front_door",
       has_clip: true,
-      start_time: 10,
-      end_time: 13,
+      start_time: 10.25,
+      end_time: 13.5,
     }),
     _cc: () => ({ clientId: "fixture" }),
     _signed: async (path) => `${path}?authSig=test`,
@@ -149,7 +149,7 @@ test("showClipById routes signed iOS event VOD through the shared source loader"
   assert.equal(rendered.playingId, "event-1");
   assert.equal(rendered.mediaType, "alert");
   assert.equal(rendered.infoEvent.id, "event-1");
-  assert.equal(sourceAttempt.src, "/api/frigate/fixture/vod/event/event-1/master.m3u8?authSig=test");
+  assert.equal(sourceAttempt.src, "/api/frigate/fixture/vod/front_door/start/10.25/end/13.5/index.m3u8?authSig=test");
   assert.equal(rendered.mediaElement.options.src, undefined);
   assert.equal(sourceAttempt.video, rendered.mediaElement);
   assert.equal(sourceAttempt.options.hlsCtorPromise instanceof Promise, true);
@@ -217,7 +217,7 @@ for (const method of ["showClip", "showClipById"]) {
     await controller[method](method === "showClip" ? event : event.id);
 
     assert.equal(
-      sourceAttempt.includes("/safari-event/master.m3u8"),
+      sourceAttempt.includes("/safari-event/index.m3u8"),
       true,
     );
     assert.equal(rendered.mediaElement.options.src, undefined);
@@ -1368,6 +1368,28 @@ test("native HLS remains the fallback when HLS.js is unsupported", async () => {
   assert.equal(loaded, true);
   assert.equal(video.src, "/api/recording/master.m3u8");
   assert.equal(mediaLoads, 1);
+});
+
+test("Catalyst plays signed HLS natively and skips HLS.js preparation", async () => {
+  const listeners = new Map();
+  const video = {
+    canPlayType: (type) => type === "application/vnd.apple.mpegurl" ? "probably" : "",
+    addEventListener: (type, listener) => listeners.set(type, listener),
+    removeEventListener: (type) => listeners.delete(type),
+    load: () => listeners.get("loadedmetadata")?.(),
+  };
+  const controller = new PopupMediaLoaderController({ _isCatalyst: () => true });
+  let loads = 0;
+  controller._getHlsJsCtor = async () => {
+    loads += 1;
+    return { isSupported: () => true };
+  };
+
+  assert.equal(controller.prepareRecordingPlayback(), null);
+  const source = "/api/frigate/fixture/vod/front/start/100/end/105/index.m3u8?authSig=test";
+  assert.equal(await controller.tryRecordingSource(video, source, { autoplay: false }), true);
+  assert.equal(video.src, source);
+  assert.equal(loads, 0);
 });
 
 test("carousel selections preserve alert and snapshot popup media types", () => {

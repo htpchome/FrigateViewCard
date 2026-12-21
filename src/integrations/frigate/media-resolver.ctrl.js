@@ -65,16 +65,17 @@ export class FrigateMediaResolverController {
     });
   }
 
-  eventClipPath(id, file, cameraName) {
-    if (file !== "master.m3u8") {
+  eventClipPath(id, file, cameraName, event = null) {
+    if (file !== "index.m3u8") {
       return this.notificationMediaPathForCamera(id, file, cameraName);
     }
-    // The VOD proxy supports authenticated playlists and their segments.
     const context = this.contextForCameraName(cameraName) || this._host._cc();
     return buildFrigateEventVodPath({
       clientId: context?.clientId,
       eventId: id,
-      file,
+      camera: cameraName || context?.cam,
+      start: event?.start_time,
+      end: event?.end_time,
     });
   }
 

@@ -22,8 +22,21 @@ export const buildFrigateReviewThumbnailPath = ({
   return `/api/frigate/${encodePathPart(clientId)}/notifications/${encodePathPart(reviewId)}/${encodePathPart(camera)}/review_thumbnail.webp`;
 };
 
-export const buildFrigateEventVodPath = ({ clientId, eventId, file }) =>
-  `/api/frigate/${encodePathPart(clientId)}/vod/event/${encodePathPart(eventId)}/${encodePathPart(file)}`;
+export const buildFrigateEventVodPath = ({
+  clientId, eventId, camera, start, end,
+}) => {
+  const base = `/api/frigate/${encodePathPart(clientId)}/vod`;
+  // A signed HLS media playlist can authorize its segments without a second playlist request.
+  const startTime = Number(start);
+  const endTime = Number(end);
+  if (
+    camera && start != null && Number.isFinite(startTime) && startTime >= 0 &&
+    Number.isFinite(endTime) && endTime > startTime
+  ) {
+    return `${base}/${encodePathPart(camera)}/start/${startTime}/end/${endTime}/index.m3u8`;
+  }
+  return `${base}/event/${encodePathPart(eventId)}/index.m3u8`;
+};
 
 export const buildFrigateEventDownloadPlan = ({
   clientId = "",

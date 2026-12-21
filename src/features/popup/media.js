@@ -63,6 +63,7 @@ export const buildPopupClipRenderPlan = ({
   opts = {},
   infoEvent = null,
   isIos = false,
+  isCatalyst = false,
   isSafari = false,
   supportsNativeHls = false,
   includeLookupInfo = false,
@@ -71,8 +72,8 @@ export const buildPopupClipRenderPlan = ({
   return {
     playingId: id,
     mediaFile:
-      isIos || (isSafari && supportsNativeHls)
-        ? "master.m3u8"
+      isIos || isCatalyst || (isSafari && supportsNativeHls)
+        ? "index.m3u8"
         : "clip.mp4",
     mediaType,
     infoEvent,
